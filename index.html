@@ -88,6 +88,38 @@ button.link{background:transparent;color:var(--mute);padding:6px 0;text-decorati
 .pager button:disabled{opacity:.35;cursor:default}
 .pager span{color:var(--mute);font-size:14px;min-width:120px;text-align:center}
 #grid{touch-action:pan-y}
+.evi{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--line)}
+#evBox{margin-top:8px}
+#evBox .evi:first-child{border-top:0;padding-top:2px}
+.evi small{display:block;color:var(--mute);margin-top:2px}
+.evi .evown{color:var(--acc);font-weight:600}
+.evcd{font-weight:700;color:var(--acc);white-space:nowrap;text-align:right}
+.rkp{width:36px;text-align:center;font-weight:700;flex:none}
+.rkn{flex:1;min-width:0}
+.rkn b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.evi.me{background:color-mix(in srgb,var(--acc) 12%,transparent);border-radius:10px;padding-left:8px;padding-right:8px}
+.evcd small{font-weight:400}
+#rkMine{margin:2px 0 10px}
+.chk{display:flex;gap:10px;align-items:center;margin-top:12px;font-size:14px}
+.chk input{width:auto;margin:0}
+.stamp[data-i]{cursor:pointer}
+.dlg{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.62);display:flex;align-items:center;justify-content:center;padding:20px}
+.dlg .box{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:20px;padding:22px 20px;width:100%;max-width:360px;text-align:center}
+.dlg h2{margin:12px 0 2px;font-size:22px}
+.dlgSub{color:var(--mute)}
+.dlgEv{font-weight:700;color:var(--acc);margin:6px 0 2px}
+.dlgLogo{width:132px;height:132px;border-radius:50%;margin:0 auto;overflow:hidden;border:3px solid var(--stamp);background:#fff;display:flex;align-items:center;justify-content:center}
+.dlgLogo img{width:100%;height:100%;object-fit:cover}
+.dlgLogo.ini{background:transparent;color:var(--stamp);font-size:40px;font-weight:700}
+.dlg .row{margin-top:14px;justify-content:center}
+.achs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
+.ach{border:1px solid var(--line);border-radius:12px;padding:10px 4px;text-align:center}
+.ach .ai{font-size:26px;display:block;line-height:1.2}
+.ach b{font-size:12px;display:block;margin-top:2px}
+.ach small{display:block;color:var(--mute);font-size:11px;margin-top:2px}
+.ach.lock .ai{filter:grayscale(1);opacity:.35}
+.ach.lock b{color:var(--mute)}
+.ach.done{border-color:var(--acc)}
 </style>
 </head>
 <body>
@@ -109,21 +141,33 @@ button.link{background:transparent;color:var(--mute);padding:6px 0;text-decorati
   <div class="card">
     <label for="nome">O meu nome / alcunha</label>
     <input id="nome" placeholder="Ex.: Miguel “Estradeiro”" maxlength="40">
+    <label for="clube" style="margin-top:10px">O meu clube motard</label>
+    <input id="clube" placeholder="Ex.: Moto Clube do Alentejo" maxlength="40" autocomplete="organization">
+    <label class="chk hide" id="rkOptRow"><input type="checkbox" id="rkOpt"><span>Aparecer no ranking dos motards (com o meu nome e clube)</span></label>
     <div class="stats" style="margin-top:14px">
       <div class="stat"><b id="sN">0</b><small>carimbos</small></div>
       <div class="stat"><b id="sC">0</b><small>clubes</small></div>
       <div class="stat"><b id="sK">0</b><small>cidades</small></div>
     </div>
   </div>
+  <div class="card hide" id="evCard">
+    <b>Próximos eventos</b>
+    <div id="evBox"></div>
+  </div>
   <div class="card">
     <div class="grid" id="grid"></div>
     <div class="pager"><button class="alt" id="pgPrev" aria-label="Página anterior">‹</button><span id="pgInfo"></span><button class="alt" id="pgNext" aria-label="Página seguinte">›</button></div>
+    <div class="row"><button id="shBtn">Partilhar esta página</button></div>
     <div class="row"><button class="alt" id="clear">Limpar caderneta</button></div>
     <div class="row"><button class="alt" id="bkExp">Guardar cópia</button><button class="alt" id="bkImpBtn">Restaurar cópia</button></div>
     <input type="file" id="bkImp" accept=".json,application/json" class="hide">
     <div class="msg" id="bkMsg"></div>
     <small class="hint">A cópia é um ficheiro com os teus carimbos. Guarda-o no Drive ou envia-o para ti, e restaura-o se mudares de telemóvel ou limpares o browser.</small>
     <div class="msg err" id="clearMsg" style="display:none">Apagar todos os carimbos? <div class="row"><button id="clearYes">Sim, apagar</button><button class="alt" id="clearNo">Cancelar</button></div></div>
+  </div>
+  <div class="card">
+    <b>Conquistas</b> <span class="sub" id="achCt"></span>
+    <div class="achs" id="achBox"></div>
   </div>
 </section>
 
@@ -148,6 +192,14 @@ button.link{background:transparent;color:var(--mute);padding:6px 0;text-decorati
   </div>
 </section>
 
+<section id="v-rank" class="hide">
+  <div class="card">
+    <div class="tabs"><button id="rkM" class="on">Motards</button><button id="rkC">Clubes</button></div>
+    <div class="tabs"><button id="rkY" class="on">Este ano</button><button id="rkA">Sempre</button></div>
+    <div id="rkMine"></div>
+    <div id="rkList"></div>
+  </div>
+</section>
 <section id="v-estilo" class="hide">
   <div class="card">
     <b>Estilos prontos</b>
@@ -171,6 +223,7 @@ button.link{background:transparent;color:var(--mute);padding:6px 0;text-decorati
 <nav>
   <button data-v="cad" class="on">Caderneta</button>
   <button data-v="scan">Ler QR</button>
+  <button data-v="rank">Ranking</button>
   <button data-v="estilo">Estilo</button>
 </nav>
 
@@ -215,7 +268,7 @@ var SUPABASE_ANON_KEY="sb_publishable_Nm2_mXpKYR9zASGtCCrvXQ_zY0oP9Pj";
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script>
 (function(){
-var APP_VERSION='v15';
+var APP_VERSION='v21';
 var GUEST_KEY='caderneta-motard-v1',KEY=GUEST_KEY;
 function loadSt(key){
   var o={nome:'',stamps:[]};
@@ -234,11 +287,12 @@ function fmt(iso){var a=iso.split('-');return a[2]+'/'+a[1]+'/'+a[0].slice(2);}
 function okLogo(l){return typeof l==='string'&&l.length<120000&&/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+\/=]+$/.test(l);}
 
 /* Navegação */
-var views=['cad','scan','estilo'];
+var views=['cad','scan','rank','estilo'];
 function show(v){
   views.forEach(function(x){$('v-'+x).classList.toggle('hide',x!==v);});
   document.querySelectorAll('nav button').forEach(function(b){b.classList.toggle('on',b.dataset.v===v);});
   if(v!=='scan')stopCam();
+  if(v==='rank')loadRank();
   window.scrollTo(0,0);
 }
 document.querySelectorAll('nav button').forEach(function(b){b.onclick=function(){show(b.dataset.v);};});
@@ -247,6 +301,8 @@ document.querySelectorAll('nav button').forEach(function(b){b.onclick=function()
 var lastId=null,pg=null;
 function render(){
   $('nome').value=st.nome||'';
+  $('clube').value=st.clube||'';
+  $('rkOpt').checked=!!st.ranking;$('rkOptRow').classList.toggle('hide',!cloud.uid);
   $('who').textContent=st.nome?('Caderneta de '+st.nome):'Passaporte digital dos clubes';
   var clubs={},cities={};
   st.stamps.forEach(function(s){clubs[s.id]=1;cities[s.cid.toLowerCase()]=1;});
@@ -263,18 +319,53 @@ function render(){
     var rot0=((i*7)%13)-6;
     if(lgs[s.id]){
       var lab=esc(s.nome+' · '+s.cid+(s.ev?' · '+s.ev:''));
-      h+='<div class="stamp logo'+(s.uid===lastId?' new':'')+'" style="--r:'+rot0+'deg" title="'+lab+'" role="img" aria-label="'+lab+'"><div class="disc"><img src="'+lgs[s.id]+'" alt=""></div><span class="dt">'+fmt(s.data)+'</span></div>';
+      h+='<div class="stamp logo'+(s.uid===lastId?' new':'')+'" data-i="'+i+'" style="--r:'+rot0+'deg" title="'+lab+'" role="img" aria-label="'+lab+'"><div class="disc"><img src="'+lgs[s.id]+'" alt=""></div><span class="dt">'+fmt(s.data)+'</span></div>';
       return;
     }
     var ini=s.nome.split(/\s+/).filter(Boolean).slice(0,3).map(function(w){return w[0];}).join('').toUpperCase();
     var rot=((i*7)%13)-6;
-    h+='<div class="stamp'+(s.uid===lastId?' new':'')+'" style="--r:'+rot+'deg"><b>'+esc(ini)+'</b><i>'+esc(s.nome)+'</i><i>'+esc(s.cid)+'</i><u>'+fmt(s.data)+(s.ev?' · '+esc(s.ev):'')+'</u></div>';
+    h+='<div class="stamp'+(s.uid===lastId?' new':'')+'" data-i="'+i+'" style="--r:'+rot+'deg"><b>'+esc(ini)+'</b><i>'+esc(s.nome)+'</i><i>'+esc(s.cid)+'</i><u>'+fmt(s.data)+(s.ev?' · '+esc(s.ev):'')+'</u></div>';
   });
   for(var j=Math.max(st.stamps.length,pg*PER);j<pg*PER+PER;j++)h+='<div class="slot">'+(j+1)+'</div>';
   $('pgInfo').textContent='Página '+(pg+1)+' de '+nPg;
   $('pgPrev').disabled=pg<=0;$('pgNext').disabled=pg>=nPg-1;
   $('grid').innerHTML=h;
+  renderAch();
 }
+/* Detalhe do carimbo */
+var dlgEl=null;
+function dlgKey(e){if(e.key==='Escape')closeStamp();}
+function closeStamp(){if(dlgEl){dlgEl.remove();dlgEl=null;}document.removeEventListener('keydown',dlgKey);}
+function openStamp(i){
+  var s=st.stamps[i];if(!s)return;
+  closeStamp();
+  var lg=okLogo((st.logos||{})[s.id])?st.logos[s.id]:null;
+  var ini=s.nome.split(/\s+/).filter(Boolean).slice(0,3).map(function(w){return w[0];}).join('').toUpperCase();
+  var d=s.data.split('-'),dl=new Date(+d[0],+d[1]-1,+d[2]).toLocaleDateString('pt-PT',{day:'numeric',month:'long',year:'numeric'});
+  var same=st.stamps.filter(function(x){return x.id===s.id;}).length;
+  var el=document.createElement('div');el.className='dlg';
+  el.innerHTML='<div class="box" role="dialog" aria-modal="true" aria-label="Detalhe do carimbo">'
+    +(lg?'<div class="dlgLogo"><img src="'+lg+'" alt=""></div>':'<div class="dlgLogo ini">'+esc(ini)+'</div>')
+    +'<h2>'+esc(s.nome)+'</h2><div class="dlgSub">'+esc(s.cid)+'</div>'
+    +(s.ev?'<div class="dlgEv">'+esc(s.ev)+'</div>':'')
+    +'<div class="dlgSub">'+esc(dl)+'</div>'
+    +'<small class="hint">Carimbo n.º '+(i+1)+' · '+same+(same===1?' carimbo':' carimbos')+' deste clube</small>'
+    +'<div class="row"><button class="alt" id="dlgDel">Apagar carimbo</button><button id="dlgOk">Fechar</button></div></div>';
+  document.body.appendChild(el);dlgEl=el;
+  el.onclick=function(e){if(e.target===el)closeStamp();};
+  $('dlgOk').onclick=closeStamp;
+  var armed=false;
+  $('dlgDel').onclick=function(){
+    if(!armed){armed=true;this.textContent='Confirmar: apagar';return;}
+    st.stamps.splice(i,1);
+    if(!st.stamps.some(function(x){return x.id===s.id;}))delete st.logos[s.id];
+    save();closeStamp();render();
+  };
+  document.addEventListener('keydown',dlgKey);
+}
+$('grid').addEventListener('click',function(e){var el=e.target.closest('.stamp[data-i]');if(el)openStamp(+el.dataset.i);});
+$('rkOpt').onchange=function(){st.ranking=this.checked;save();};
+$('clube').oninput=function(){st.clube=this.value.trim().slice(0,40);save();renderEv();};
 $('nome').oninput=function(){st.nome=this.value.trim();save();$('who').textContent=st.nome?('Caderneta de '+st.nome):'Passaporte digital dos clubes';};
 function goPg(d){pg=(pg===null?0:pg)+d;render();}
 $('pgPrev').onclick=function(){goPg(-1);};$('pgNext').onclick=function(){goPg(1);};
@@ -296,14 +387,16 @@ function addStamp(s,lg){
     else msg('Já tens o carimbo de '+s.nome+' para este evento hoje.',false);
     return;
   }
+  var b4=achDone();
   st.stamps.push(s);pg=Math.floor((st.stamps.length-1)/9);save();lastId=s.uid;render();
-  msg('Carimbo adicionado: '+s.nome+' ('+s.cid+')',true);
+  var aft=achDone(),nw=ACH.filter(function(x){return aft.indexOf(x.id)>=0&&b4.indexOf(x.id)<0;});
+  msg('Carimbo adicionado: '+s.nome+' ('+s.cid+')'+(nw.length?' · 🏆 Nova conquista: '+nw.map(function(x){return x.nome;}).join(', '):''),true);
   if(navigator.vibrate)try{navigator.vibrate(120);}catch(e){}
 }
 function validar(tok,logo){
   if(!sb){msg('Não foi possível validar o QR: a ligação ao servidor não está configurada.',false);return false;}
   msg('A validar o QR…',true);
-  sb.rpc('ler_evento',{t:tok}).then(function(r){
+  sb.rpc(cloud.uid?'carimbar':'ler_evento',{t:tok}).then(function(r){
     if(r.error)throw r.error;
     var d=Array.isArray(r.data)?r.data[0]:r.data;
     if(!d){msg('QR não reconhecido.',false);return;}
@@ -521,7 +614,7 @@ function saveBlob(blob,name,direct){
 /* Cópia de segurança */
 function bkMsg(t,ok){var m=$('bkMsg');m.className='msg '+(ok?'ok':'err');m.textContent=t;}
 $('bkExp').onclick=function(){
-  var d={app:'caderneta-motard',v:1,nome:st.nome||'',stamps:st.stamps,logos:st.logos};
+  var d={app:'caderneta-motard',v:1,nome:st.nome||'',clube:st.clube||'',stamps:st.stamps,logos:st.logos};
   saveBlob(new Blob([JSON.stringify(d,null,1)],{type:'application/json'}),'caderneta-motard-'+today()+'.json',true);
   bkMsg('Cópia preparada com '+st.stamps.length+' carimbo(s).',true);
 };
@@ -543,6 +636,7 @@ $('bkImp').onchange=function(){
     st.stamps.sort(function(a,b){return a.data<b.data?-1:a.data>b.data?1:0;});
     if(d.logos&&typeof d.logos==='object'&&!Array.isArray(d.logos))Object.keys(d.logos).forEach(function(k){if(okLogo(d.logos[k])&&!st.logos[k])st.logos[k]=d.logos[k];});
     if(!st.nome&&typeof d.nome==='string')st.nome=d.nome.slice(0,40);
+    if(!st.clube&&typeof d.clube==='string')st.clube=d.clube.slice(0,40);
     save();render();
     bkMsg('Restaurados '+add+' carimbo(s)'+(dup?' ('+dup+' já existiam)':'')+'.',true);
   }).catch(function(){bkMsg('Esse ficheiro não é uma cópia da Caderneta Motard.',false);});
@@ -620,7 +714,7 @@ function isGuest(){try{return localStorage.getItem('caderneta-guest')==='1';}cat
 function setGuest(on){try{if(on)localStorage.setItem('caderneta-guest','1');else localStorage.removeItem('caderneta-guest');}catch(e){}}
 function redirectUrl(){return location.origin+location.pathname;}
 function unwrap(p){return p.then(function(r){if(r.error)throw r.error;return r.data;});}
-function refreshAll(){pg=null;aplicarTema(st.cor,st.fundo);renderTema();render();}
+function refreshAll(){pg=null;aplicarTema(st.cor,st.fundo);renderTema();render();renderEv();}
 function showApp(){$('auth').classList.add('hide');renderAcct();}
 function showAuth(){
   $('auth').classList.remove('hide');$('authLoad').classList.add('hide');$('authBox').classList.remove('hide');
@@ -743,7 +837,7 @@ function doPush(){
   });
   Object.keys(cloud.logos).forEach(function(k){if(!st.logos[k])dels.push(k);});
   setSync('a guardar…');
-  var steps=[sb.from('caderneta').upsert({user_id:uid,nome:st.nome||'',stamps:st.stamps,cor:st.cor||null,fundo:st.fundo||'auto',updated:st.updated||Date.now()})];
+  var steps=[sb.from('caderneta').upsert({user_id:uid,nome:st.nome||'',clube:st.clube||'',ranking:!!st.ranking,stamps:st.stamps,cor:st.cor||null,fundo:st.fundo||'auto',updated:st.updated||Date.now()})];
   if(rows.length)steps.push(sb.from('caderneta_logos').upsert(rows));
   if(dels.length)steps.push(sb.from('caderneta_logos').delete().eq('user_id',uid).in('club_id',dels));
   return Promise.all(steps).then(function(rs){
@@ -766,7 +860,7 @@ function onUser(u){
     (r[1].data||[]).forEach(function(row){if(okLogo(row.img))cl[row.club_id]=row.img;});
     cloud.logos=cl;
     if(d&&(Number(d.updated)||0)>(st.updated||0)){
-      st={nome:String(d.nome||'').slice(0,40),stamps:cleanStamps(d.stamps),logos:Object.assign({},cl),cor:corValida(d.cor)?d.cor:null,fundo:FUNDOS[d.fundo]?d.fundo:'auto',updated:Number(d.updated)};
+      st={nome:String(d.nome||'').slice(0,40),clube:String(d.clube||'').slice(0,40),ranking:!!d.ranking,stamps:cleanStamps(d.stamps),logos:Object.assign({},cl),cor:corValida(d.cor)?d.cor:null,fundo:FUNDOS[d.fundo]?d.fundo:'auto',updated:Number(d.updated)};
     }
   }).then(function(){
     /* junta o que foi feito sem conta neste telemóvel (uma só vez) */
@@ -775,6 +869,7 @@ function onUser(u){
       st.stamps=cleanStamps(st.stamps.concat(g.stamps));
       Object.keys(g.logos).forEach(function(k){if(okLogo(g.logos[k])&&!st.logos[k])st.logos[k]=g.logos[k];});
       if(!st.nome&&g.nome)st.nome=String(g.nome).slice(0,40);
+      if(!st.clube&&g.clube)st.clube=String(g.clube).slice(0,40);
       st.updated=Date.now();
     }
     saveLocal();refreshAll();showApp();
@@ -801,7 +896,175 @@ function boot(){
     },0);
   });
 }
+/* Próximos eventos com contagem decrescente */
+var EVKEY='caderneta-eventos',evs=[],evAt=0;
+function loadEvCache(){
+  try{var a=JSON.parse(localStorage.getItem(EVKEY)||'[]');
+    if(Array.isArray(a))evs=a.filter(function(e){return e&&/^\d{4}-\d{2}-\d{2}$/.test(e.inicio)&&/^\d{4}-\d{2}-\d{2}$/.test(e.fim);});}catch(e){evs=[];}
+}
+function dayDiff(a,b){var x=a.split('-'),y=b.split('-');return Math.round((Date.UTC(+y[0],+y[1]-1,+y[2])-Date.UTC(+x[0],+x[1]-1,+x[2]))/864e5);}
+function normT(t){return String(t||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').trim();}
+function renderEv(){
+  var h=today(),mine=normT(st.clube);
+  var list=evs.filter(function(e){return e.fim>=h;}).sort(function(a,b){return a.inicio<b.inicio?-1:a.inicio>b.inicio?1:0;}).slice(0,4);
+  $('evCard').classList.toggle('hide',!list.length);
+  $('evBox').innerHTML=list.map(function(e){
+    var d=dayDiff(h,e.inicio),cd;
+    if(d>1)cd='faltam '+d+' dias';else if(d===1)cd='amanhã';else if(d===0)cd='hoje';else cd=(e.fim===h)?'último dia':'a decorrer';
+    var own=mine&&normT(e.clube)===mine;
+    return '<div class="evi"><div><b>'+esc(e.evento)+'</b><small>'+(own?'<span class="evown">★ O teu clube</span> · ':'')+esc(e.clube)+' · '+esc(e.cidade)+' · '+fmt(e.inicio)+(e.fim!==e.inicio?' a '+fmt(e.fim):'')+'</small></div><div class="evcd">'+cd+'</div></div>';
+  }).join('');
+}
+function loadEv(force){
+  if(!sb)return;
+  if(!force&&Date.now()-evAt<6e5)return;
+  evAt=Date.now();
+  sb.rpc('proximos_eventos').then(function(r){
+    if(r.error)throw r.error;
+    evs=(r.data||[]).map(function(e){return {clube:e.clube,cidade:e.cidade,evento:e.evento,inicio:e.inicio,fim:e.fim};});
+    try{localStorage.setItem(EVKEY,JSON.stringify(evs));}catch(e){}
+    renderEv();
+  }).catch(function(){evAt=0;});
+}
+/* Ranking */
+var rkTab='m',rkAno=new Date().getFullYear();
+function rkHint(t){return '<small class="hint">'+t+'</small>';}
+function setRk(t){rkTab=t;$('rkM').classList.toggle('on',t==='m');$('rkC').classList.toggle('on',t==='c');loadRank();}
+function setYr(y){rkAno=y;$('rkY').classList.toggle('on',!!y);$('rkA').classList.toggle('on',!y);loadRank();}
+$('rkY').onclick=function(){setYr(new Date().getFullYear());};$('rkA').onclick=function(){setYr(null);};
+$('rkM').onclick=function(){setRk('m');};$('rkC').onclick=function(){setRk('c');};
+function rkMine(){
+  var el=$('rkMine');
+  if(!cloud.uid||!sb){el.innerHTML=rkHint('Entra com a tua conta para os teus carimbos contarem no ranking.');return;}
+  sb.from('carimbos').select('club,dia').then(function(r){
+    if(r.error){el.innerHTML='';return;}
+    var rows=(r.data||[]).filter(function(x){return !rkAno||String(x.dia).slice(0,4)===String(rkAno);});
+    var set={};rows.forEach(function(x){set[x.club]=1;});
+    var h='<b>Os meus números'+(rkAno?' ('+rkAno+')':'')+':</b> '+rows.length+' carimbo(s) validado(s) em '+Object.keys(set).length+' clube(s).';
+    if(!st.ranking)h+=' '+rkHint('Ainda não apareces na lista dos motards.')+'<div class="row"><button id="rkOn">Aparecer no ranking</button></div>';
+    el.innerHTML=h;
+    var b=$('rkOn');if(b)b.onclick=function(){st.ranking=true;save();render();rkMine();loadRank();};
+  },function(){el.innerHTML='';});
+}
+function loadRank(){
+  var box=$('rkList');
+  if(rkTab==='m')rkMine();else $('rkMine').innerHTML='';
+  if(!sb){box.innerHTML=rkHint('O ranking precisa de ligação ao servidor.');return;}
+  box.innerHTML=rkHint('A carregar…');
+  sb.rpc(rkTab==='m'?'ranking_motards':'ranking_clubes',{ano:rkAno}).then(function(r){
+    if(r.error)throw r.error;
+    var a=r.data||[];
+    if(!a.length){box.innerHTML=rkHint('Ainda não há ninguém no ranking. Os carimbos contam quando lês o QR de um evento com a tua conta.');return;}
+    box.innerHTML=a.map(function(x,i){
+      var m=i===0?'🥇':i===1?'🥈':i===2?'🥉':(i+1)+'.';
+      var sub=rkTab==='m'?((x.clube?esc(x.clube)+' · ':'')+x.clubes+' clube(s)'):(esc(x.cidade)+' · '+x.motards+' motard(s)');
+      return '<div class="evi'+(x.eu?' me':'')+'"><span class="rkp">'+m+'</span><div class="rkn"><b>'+esc(x.nome)+'</b><small>'+sub+'</small></div><div class="evcd">'+x.carimbos+'<small>carimbos</small></div></div>';
+    }).join('');
+  }).catch(function(){box.innerHTML=rkHint('Não foi possível carregar o ranking. Verifica a internet.');});
+}
+
+/* Partilhar a página como imagem */
+function cssv(n){return getComputedStyle(document.documentElement).getPropertyValue(n).trim()||'#888';}
+function rrect(g,x,y,w,h,r){g.beginPath();g.moveTo(x+r,y);g.arcTo(x+w,y,x+w,y+h,r);g.arcTo(x+w,y+h,x,y+h,r);g.arcTo(x,y+h,x,y,r);g.arcTo(x,y,x+w,y,r);g.closePath();}
+function fitTxt(g,t,max,size,weight){var f=size;g.font=weight+' '+f+'px system-ui,-apple-system,sans-serif';while(g.measureText(t).width>max&&f>14){f-=2;g.font=weight+' '+f+'px system-ui,-apple-system,sans-serif';}return t;}
+function pageImage(cb){
+  var PER=9,from=pg*PER,list=st.stamps.slice(from,from+PER),lgs=st.logos||{},need={};
+  list.forEach(function(x){if(okLogo(lgs[x.id]))need[x.id]=1;});
+  var ids=Object.keys(need),imgs={},left=ids.length;
+  function go(){
+    var W=1080,H=1560,c=document.createElement('canvas');c.width=W;c.height=H;
+    var g=c.getContext('2d'),F='system-ui,-apple-system,sans-serif';
+    var bg=cssv('--bg'),card=cssv('--card'),ink=cssv('--ink'),mute=cssv('--mute'),acc=cssv('--acc'),line=cssv('--line'),stp=cssv('--stamp');
+    g.fillStyle=bg;g.fillRect(0,0,W,H);
+    g.textAlign='left';g.font='800 60px '+F;
+    g.fillStyle=ink;g.fillText('CADERNETA ',60,110);
+    var w1=g.measureText('CADERNETA ').width;g.fillStyle=acc;g.fillText('MOTARD',60+w1,110);
+    var who=st.nome?('Caderneta de '+st.nome):'Passaporte digital dos clubes';
+    fitTxt(g,who,960,40,'600');g.fillStyle=ink;g.fillText(who,60,178);
+    if(st.clube){fitTxt(g,st.clube,960,34,'500');g.fillStyle=mute;g.fillText(st.clube,60,228);}
+    var a=achStats();
+    [[a.n,'carimbos'],[a.c,'clubes'],[a.k,'cidades']].forEach(function(x,i){
+      var bx=60+i*330,by=270;
+      rrect(g,bx,by,300,130,22);g.fillStyle=card;g.fill();g.lineWidth=2;g.strokeStyle=line;g.stroke();
+      g.textAlign='center';g.fillStyle=acc;g.font='800 64px '+F;g.fillText(String(x[0]),bx+150,by+75);
+      g.fillStyle=mute;g.font='500 26px '+F;g.fillText(x[1],bx+150,by+112);
+    });
+    for(var k=0;k<PER;k++){
+      var cx=60+(k%3)*330+150,cy=440+Math.floor(k/3)*330+150,gi=from+k,x=list[k];
+      g.textAlign='center';
+      if(!x){
+        g.setLineDash([14,12]);g.lineWidth=4;g.strokeStyle=line;rrect(g,cx-140,cy-140,280,280,28);g.stroke();g.setLineDash([]);
+        g.fillStyle=line;g.font='700 80px '+F;g.fillText(String(gi+1),cx,cy+28);continue;
+      }
+      g.save();g.translate(cx,cy);g.rotate((((gi*7)%13)-6)*Math.PI/180);
+      if(imgs[x.id]){
+        var im=imgs[x.id],sc=Math.max(250/im.width,250/im.height);
+        g.save();g.beginPath();g.arc(0,-10,125,0,7);g.closePath();g.clip();
+        g.fillStyle='#fff';g.fillRect(-130,-140,260,260);
+        g.drawImage(im,-im.width*sc/2,-10-im.height*sc/2,im.width*sc,im.height*sc);g.restore();
+        g.beginPath();g.arc(0,-10,125,0,7);g.lineWidth=8;g.strokeStyle=stp;g.stroke();
+        var d=fmt(x.data);g.font='700 30px '+F;var pw=g.measureText(d).width+44;
+        rrect(g,-pw/2,98,pw,50,25);g.fillStyle=stp;g.fill();g.fillStyle='#fff';g.fillText(d,0,134);
+      }else{
+        g.strokeStyle=stp;g.lineWidth=8;rrect(g,-130,-135,260,270,30);g.stroke();
+        g.lineWidth=3;rrect(g,-117,-122,234,244,22);g.stroke();
+        var ini=x.nome.split(/\s+/).filter(Boolean).slice(0,3).map(function(w){return w[0];}).join('').toUpperCase();
+        g.fillStyle=stp;fitTxt(g,ini,200,88,'800');g.fillText(ini,0,-22);
+        fitTxt(g,x.nome,215,32,'700');g.fillText(x.nome,0,32);
+        fitTxt(g,x.cid,215,28,'500');g.fillText(x.cid,0,70);
+        var dt=fmt(x.data);fitTxt(g,dt,215,28,'600');g.fillText(dt,0,112);
+      }
+      g.restore();
+    }
+    var nPg=Math.max(10,Math.ceil(st.stamps.length/PER));
+    g.textAlign='center';g.fillStyle=mute;g.font='600 34px '+F;g.fillText('Página '+(pg+1)+' de '+nPg,W/2,1465);
+    g.font='500 28px '+F;g.fillText('Caderneta Motard · '+new Date().toLocaleDateString('pt-PT'),W/2,1515);
+    c.toBlob(cb,'image/png');
+  }
+  if(!left)return go();
+  ids.forEach(function(id){var im=new Image();im.onload=im.onerror=function(){if(im.width)imgs[id]=im;if(--left===0)go();};im.src=lgs[id];});
+}
+$('shBtn').onclick=function(){pageImage(function(b){if(b)saveBlob(b,'caderneta-pagina-'+(pg+1)+'.png');});};
+
+/* Conquistas (calculadas a partir dos carimbos) */
+var ACH=[
+ {id:'p1',ic:'🏁',nome:'Primeiro carimbo',d:'O primeiro carimbo',v:'n',g:1},
+ {id:'p9',ic:'📖',nome:'Página cheia',d:'9 carimbos',v:'n',g:9},
+ {id:'p25',ic:'🔥',nome:'Estradeiro',d:'25 carimbos',v:'n',g:25},
+ {id:'p50',ic:'🏍️',nome:'Veterano',d:'50 carimbos',v:'n',g:50},
+ {id:'p90',ic:'👑',nome:'Caderneta cheia',d:'90 carimbos',v:'n',g:90},
+ {id:'c3',ic:'🤝',nome:'Sociável',d:'3 clubes diferentes',v:'c',g:3},
+ {id:'c5',ic:'🛞',nome:'Rodado',d:'5 clubes diferentes',v:'c',g:5},
+ {id:'c10',ic:'🎖️',nome:'Embaixador',d:'10 clubes diferentes',v:'c',g:10},
+ {id:'k3',ic:'🧭',nome:'Viajante',d:'3 cidades diferentes',v:'k',g:3},
+ {id:'k5',ic:'🗺️',nome:'Explorador',d:'5 cidades diferentes',v:'k',g:5},
+ {id:'k10',ic:'🌍',nome:'Volta ao país',d:'10 cidades diferentes',v:'k',g:10},
+ {id:'f3',ic:'❤️',nome:'Fiel',d:'3 carimbos no mesmo clube',v:'f',g:3},
+ {id:'d2',ic:'⚡',nome:'Dia em cheio',d:'2 carimbos no mesmo dia',v:'d',g:2},
+ {id:'d3',ic:'🚀',nome:'Maratona',d:'3 carimbos no mesmo dia',v:'d',g:3},
+ {id:'m4',ic:'🍂',nome:'Todo o ano',d:'Carimbos em 4 meses diferentes',v:'m',g:4}
+];
+function achStats(){
+  var c={},k={},f={},d={},m={};
+  st.stamps.forEach(function(s){c[s.id]=1;k[String(s.cid).toLowerCase()]=1;f[s.id]=(f[s.id]||0)+1;d[s.data]=(d[s.data]||0)+1;m[String(s.data).slice(0,7)]=1;});
+  function mx(o){var r=0;Object.keys(o).forEach(function(x){if(o[x]>r)r=o[x];});return r;}
+  return {n:st.stamps.length,c:Object.keys(c).length,k:Object.keys(k).length,f:mx(f),d:mx(d),m:Object.keys(m).length};
+}
+function achDone(){var a=achStats();return ACH.filter(function(x){return a[x.v]>=x.g;}).map(function(x){return x.id;});}
+function renderAch(){
+  if(!ACH)return;
+  var a=achStats(),n=0;
+  $('achBox').innerHTML=ACH.map(function(x){
+    var ok=a[x.v]>=x.g;if(ok)n++;
+    return '<div class="ach '+(ok?'done':'lock')+'" title="'+esc(x.d)+'"><span class="ai">'+x.ic+'</span><b>'+esc(x.nome)+'</b><small>'+(ok?esc(x.d):Math.min(a[x.v],x.g)+' / '+x.g)+'</small></div>';
+  }).join('');
+  $('achCt').textContent=n+' de '+ACH.length;
+}
+
+loadEvCache();
 boot();
+renderEv();loadEv(true);
+document.addEventListener('visibilitychange',function(){if(!document.hidden){renderEv();loadEv();}});
 
 /* Instalar como app (ecrã inicial) */
 var inst=null;

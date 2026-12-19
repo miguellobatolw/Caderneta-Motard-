@@ -291,12 +291,26 @@ function listEv(){
     if(r.error){el.innerHTML='<small class="hint">Não foi possível carregar os eventos.</small>';return;}
     if(!r.data.length){el.innerHTML='<small class="hint">Ainda não criaste nenhum evento.</small>';return;}
     el.innerHTML=r.data.map(function(e){
-      return '<div style="border-top:1px solid var(--line);padding:10px 0;margin-top:10px"><b>'+esc(e.nome)+'</b><div class="sub">'+fd(e.data_inicio)+(e.data_inicio===e.data_fim?'':' a '+fd(e.data_fim))+' · '+stEv(e.data_inicio,e.data_fim)+'</div><div class="row"><button class="alt sm" data-id="'+e.id+'" data-k="png">Cartão (PNG)</button><button class="alt sm" data-id="'+e.id+'" data-k="pdf">Cartão (PDF)</button></div></div>';
+      return '<div style="border-top:1px solid var(--line);padding:10px 0;margin-top:10px"><b>'+esc(e.nome)+'</b><div class="sub">'+fd(e.data_inicio)+(e.data_inicio===e.data_fim?'':' a '+fd(e.data_fim))+' · '+stEv(e.data_inicio,e.data_fim)+'</div><div class="row"><button class="alt sm" data-id="'+e.id+'" data-k="png">Cartão (PNG)</button><button class="alt sm" data-id="'+e.id+'" data-k="pdf">Cartão (PDF)</button><button class="alt sm" data-id="'+e.id+'" data-k="del">Apagar</button></div></div>';
     }).join('');
   },function(){$('evList').innerHTML='<small class="hint">Sem ligação.</small>';});
 }
 $('evList').onclick=function(ev){
   var b=ev.target.closest('button');if(!b)return;evMsg('');
+  if(b.dataset.k==='del'){
+    if(!b.dataset.arm){b.dataset.arm='1';b.textContent='Confirmar: apagar';evMsg('O QR deste evento deixa de funcionar. Toca em “Confirmar: apagar” para continuar.');return;}
+    b.disabled=true;
+    sb.rpc('apagar_evento',{t:b.dataset.id}).then(function(r){
+      b.disabled=false;
+      if(r.error){evMsg('Não foi possível apagar o evento.');return;}
+      if(r.data==='ok'){
+        if(lastEvt&&lastEvt.id===b.dataset.id){lastEvt=null;$('qrBox').classList.add('hide');$('dlBtn').classList.add('hide');$('pdfBtn').classList.add('hide');$('qrCode').textContent='';}
+        listEv();
+      }else if(r.data==='carimbos')evMsg('Este evento já tem carimbos de motards e não pode ser apagado.');
+      else evMsg('Não foi possível apagar o evento.');
+    },function(){b.disabled=false;evMsg('Sem ligação. Tenta de novo.');});
+    return;
+  }
   sb.from('eventos').select('cartao').eq('id',b.dataset.id).single().then(function(r){
     if(r.error||!r.data||!r.data.cartao){evMsg('O cartão deste evento não está guardado. Gera o QR outra vez.');return;}
     var im=new Image();
