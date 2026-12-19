@@ -61,6 +61,9 @@ nav button.on{color:var(--acc);box-shadow:inset 0 3px 0 var(--acc)}
 .tema-swatch.active{border-color:var(--ink);box-shadow:0 0 0 2px var(--card),0 0 0 4px var(--ink)}
 .tema-color-input{width:46px;height:40px;padding:0;border:1px solid var(--line);border-radius:8px;background:var(--bg)}
 .free{display:flex;align-items:center;gap:10px;margin-top:12px}
+.chk{display:flex;gap:10px;align-items:center;margin-top:14px;font-size:14px}
+.chk input{width:auto;margin:0}
+select{width:100%;padding:11px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit}
 small.hint{color:var(--mute);display:block;margin-top:8px}
 
 header{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:6px}
@@ -107,6 +110,7 @@ button.link{background:transparent;color:var(--mute);padding:6px 0;text-decorati
 <section id="vGen" class="hide">
   <div class="card">
     <b id="cn"></b>
+    <div class="msg" id="vNote"></div>
     <small class="hint" style="margin-top:2px">Imprime o QR e coloca-o na sede ou no evento. O nome e a cidade vêm da conta do clube.</small>
     <label for="cEv">Nome do evento</label>
     <input id="cEv" placeholder="Ex.: Concentração 2027" maxlength="40">
@@ -115,6 +119,13 @@ button.link{background:transparent;color:var(--mute);padding:6px 0;text-decorati
     <label for="cFim">Último dia</label>
     <input id="cFim" type="date">
     <small class="hint">O QR só carimba entre estas datas (no máximo 15 dias).</small>
+    <label class="chk"><input type="checkbox" id="cLoc"><span>Exigir que o motard esteja no local para carimbar</span></label>
+    <div id="locBox" class="hide">
+      <div class="row"><button class="alt" id="locBtn" type="button">📍 Usar a minha localização atual</button></div>
+      <label for="cRaio">Distância máxima ao local</label>
+      <select id="cRaio"><option value="500">500 m</option><option value="1000" selected>1 km</option><option value="3000">3 km</option></select>
+      <small class="hint" id="locInfo">Estando no local do evento, toca no botão para guardar o sítio. Se estiveres longe, gera o QR e define o local depois, em «Os meus eventos».</small>
+    </div>
     <label for="cLogo">Logotipo do clube (opcional)</label>
     <input type="file" id="cLogo" accept="image/*">
     <small class="hint" id="logoInfo">O logotipo aparece no centro do QR e passa a ser o carimbo na caderneta de quem ler o QR. Usa uma imagem quadrada e nítida.</small>
@@ -166,18 +177,18 @@ function errPt(e){var c=String(e&&e.code||''),m=String(e&&e.message||'').toLower
   if(m.indexOf('failed to fetch')>=0||m.indexOf('network')>=0)return 'Sem ligação à internet.';
   return 'Não foi possível concluir. Tenta de novo.';}
 function hoje(){var d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
-function ready(){listEv();if(!$('cIni').value)$('cIni').value=hoje();if(!$('cFim').value)$('cFim').value=hoje();$('cn').textContent=club.nome+' · '+club.cidade;$('who').textContent=club.nome;view('gen');lMsg('');}
+function ready(){listEv();if(!$('cIni').value)$('cIni').value=hoje();if(!$('cFim').value)$('cFim').value=hoje();$('cn').textContent=club.nome+' · '+club.cidade+(club.verificado?' ✓':'');var vn=$('vNote');vn.className=club.verificado?'msg':'msg err';vn.textContent=club.verificado?'':'Clube por verificar. Podes criar eventos e QR, mas os carimbos só contam para o ranking, e o evento só aparece na lista pública, depois de o administrador verificar o clube.';$('who').textContent=club.nome;view('gen');lMsg('');}
 function register(uid,n,c){
   return sb.from('clubes').insert({user_id:uid,nome:n,cidade:c}).then(function(r){
     pending=null;
     if(r.error){sb.auth.signOut();view('login');lMsg(r.error.code==='23505'?errPt({code:'nome'}):'Não foi possível registar o clube.');return;}
-    club={nome:n,cidade:c,uid:uid};ready();
+    club={nome:n,cidade:c,uid:uid,verificado:false};ready();
   });
 }
 function run(session){
   if(!session){club=null;view('login');return Promise.resolve();}
   var u=session.user;
-  return sb.from('clubes').select('nome,cidade').eq('user_id',u.id).maybeSingle().then(function(r){
+  return sb.from('clubes').select('nome,cidade,verificado').eq('user_id',u.id).maybeSingle().then(function(r){
     if(r.error){sb.auth.signOut();view('login');var em=String(r.error.message||'');lMsg(/fetch|network/i.test(em)?'Sem ligação. Tenta de novo.':'Erro do Supabase: '+em+' (confirma que correste o supabase-setup.sql)');return;}
     if(r.data){club=r.data;club.uid=u.id;ready();return;}
     var md=u.user_metadata||{},n=pending?pending.n:md.clube_nome,c=pending?pending.c:md.clube_cidade;
@@ -259,6 +270,16 @@ $('cLogo').onchange=function(){
   im.onerror=function(){logoImg=null;$('logoInfo').textContent='Não consegui abrir essa imagem.';regen();};
   im.src=url;
 };
+var locPos=null;
+$('cLoc').onchange=function(){$('locBox').classList.toggle('hide',!this.checked);};
+function getPos(ok,fail){
+  if(!navigator.geolocation){fail('O teu browser não tem localização.');return;}
+  navigator.geolocation.getCurrentPosition(ok,function(e){fail(e&&e.code===1?'Permissão de localização negada. Ativa-a nas definições do browser.':'Não consegui obter a localização. Tenta ao ar livre.');},{enableHighAccuracy:true,timeout:15000,maximumAge:0});
+}
+$('locBtn').onclick=function(){
+  $('locInfo').textContent='A obter a localização…';
+  getPos(function(p){locPos={lat:p.coords.latitude,lng:p.coords.longitude};$('locInfo').textContent='Local guardado (precisão de cerca de '+Math.round(p.coords.accuracy)+' m). Agora gera o QR.';},function(t){$('locInfo').textContent=t;});
+};
 var cur=null;
 function fit(ctx,t,max,size,w){
   do{ctx.font=w+' '+size+'px system-ui,sans-serif';size-=2;}while(ctx.measureText(t).width>max&&size>12);
@@ -286,17 +307,25 @@ function stEv(a,b){var h=hoje();return h<a?'ainda não começou':(h>b?'terminou'
 function evMsg(t){var m=$('evMsg');m.className=t?'msg err':'msg';m.textContent=t||'';}
 function listEv(){
   if(!club||!sb)return;
-  sb.from('eventos').select('id,nome,data_inicio,data_fim').order('criado',{ascending:false}).limit(50).then(function(r){
+  sb.from('eventos').select('id,nome,data_inicio,data_fim,exigir_local,raio_m').order('criado',{ascending:false}).limit(50).then(function(r){
     var el=$('evList');
     if(r.error){el.innerHTML='<small class="hint">Não foi possível carregar os eventos.</small>';return;}
     if(!r.data.length){el.innerHTML='<small class="hint">Ainda não criaste nenhum evento.</small>';return;}
     el.innerHTML=r.data.map(function(e){
-      return '<div style="border-top:1px solid var(--line);padding:10px 0;margin-top:10px"><b>'+esc(e.nome)+'</b><div class="sub">'+fd(e.data_inicio)+(e.data_inicio===e.data_fim?'':' a '+fd(e.data_fim))+' · '+stEv(e.data_inicio,e.data_fim)+'</div><div class="row"><button class="alt sm" data-id="'+e.id+'" data-k="png">Cartão (PNG)</button><button class="alt sm" data-id="'+e.id+'" data-k="pdf">Cartão (PDF)</button><button class="alt sm" data-id="'+e.id+'" data-k="del">Apagar</button></div></div>';
+      return '<div style="border-top:1px solid var(--line);padding:10px 0;margin-top:10px"><b>'+esc(e.nome)+'</b><div class="sub">'+fd(e.data_inicio)+(e.data_inicio===e.data_fim?'':' a '+fd(e.data_fim))+' · '+stEv(e.data_inicio,e.data_fim)+(e.exigir_local?' · 📍 exige presença ('+(e.raio_m>=1000?(e.raio_m/1000)+' km':e.raio_m+' m')+')':'')+'</div><div class="row"><button class="alt sm" data-id="'+e.id+'" data-k="png">Cartão (PNG)</button><button class="alt sm" data-id="'+e.id+'" data-k="pdf">Cartão (PDF)</button><button class="alt sm" data-id="'+e.id+'" data-k="loc">📍 Definir local aqui</button>'+(e.exigir_local?'<button class="alt sm" data-id="'+e.id+'" data-k="noloc">Tirar exigência</button>':'')+'<button class="alt sm" data-id="'+e.id+'" data-k="del">Apagar</button></div></div>';
     }).join('');
   },function(){$('evList').innerHTML='<small class="hint">Sem ligação.</small>';});
 }
 $('evList').onclick=function(ev){
   var b=ev.target.closest('button');if(!b)return;evMsg('');
+  if(b.dataset.k==='loc'||b.dataset.k==='noloc'){
+    var eid=b.dataset.id;
+    var upd=function(f){b.disabled=true;sb.from('eventos').update(f).eq('id',eid).then(function(r){b.disabled=false;if(r.error){evMsg('Não foi possível guardar o local.');return;}listEv();},function(){b.disabled=false;evMsg('Sem ligação. Tenta de novo.');});};
+    if(b.dataset.k==='noloc'){upd({exigir_local:false,lat:null,lng:null});return;}
+    evMsg('A obter a localização…');b.disabled=true;
+    getPos(function(p){b.disabled=false;evMsg('');upd({exigir_local:true,lat:p.coords.latitude,lng:p.coords.longitude,raio_m:+$('cRaio').value});},function(t){b.disabled=false;evMsg(t);});
+    return;
+  }
   if(b.dataset.k==='del'){
     if(!b.dataset.arm){b.dataset.arm='1';b.textContent='Confirmar: apagar';evMsg('O QR deste evento deixa de funcionar. Toca em “Confirmar: apagar” para continuar.');return;}
     b.disabled=true;
@@ -340,6 +369,10 @@ $('genBtn').onclick=function(){
   if(!d1||!d2){info.textContent='Escolhe o primeiro e o último dia.';return;}
   if(d2<d1){info.textContent='O último dia não pode ser antes do primeiro.';return;}
   if((new Date(d2)-new Date(d1))/864e5>14){info.textContent='O evento pode durar no máximo 15 dias.';return;}
+  var useLoc=$('cLoc').checked;
+  if(useLoc&&!locPos){info.textContent='Toca em «Usar a minha localização atual», estando no local do evento.';return;}
+  var locF=useLoc?{exigir_local:true,lat:locPos.lat,lng:locPos.lng,raio_m:+$('cRaio').value}:{exigir_local:false,lat:null,lng:null,raio_m:1000};
+  var locKey=useLoc?locPos.lat+','+locPos.lng+','+$('cRaio').value:'-';
   function build(id){
     var code='CMK2|'+id+(logoImg?'|L':'');
     try{
@@ -352,12 +385,20 @@ $('genBtn').onclick=function(){
     }catch(err){info.textContent='Não foi possível gerar o QR.';}
   }
   var key=[e,d1,d2].join('|');
-  if(lastEvt&&lastEvt.key===key)return build(lastEvt.id);
+  if(lastEvt&&lastEvt.key===key){
+    if(lastEvt.loc===locKey)return build(lastEvt.id);
+    $('genBtn').disabled=true;info.textContent='A atualizar o evento…';
+    return sb.from('eventos').update(locF).eq('id',lastEvt.id).then(function(r){
+      $('genBtn').disabled=false;
+      if(r.error){info.textContent='Não foi possível atualizar o evento.';return;}
+      lastEvt.loc=locKey;build(lastEvt.id);
+    },function(){$('genBtn').disabled=false;info.textContent='Sem ligação. Tenta de novo.';});
+  }
   $('genBtn').disabled=true;info.textContent='A registar o evento…';
-  sb.from('eventos').insert({club_user_id:club.uid,nome:e,data_inicio:d1,data_fim:d2}).select('id').single().then(function(r){
+  sb.from('eventos').insert(Object.assign({club_user_id:club.uid,nome:e,data_inicio:d1,data_fim:d2},locF)).select('id').single().then(function(r){
     $('genBtn').disabled=false;
     if(r.error||!r.data){info.textContent='Não foi possível registar o evento: '+(r.error&&r.error.message||'erro');return;}
-    lastEvt={key:key,id:r.data.id};build(r.data.id);
+    lastEvt={key:key,id:r.data.id,loc:locKey};build(r.data.id);
   },function(){$('genBtn').disabled=false;info.textContent='Sem ligação. Tenta de novo.';});
 };
 function shareBlob(blob,name){

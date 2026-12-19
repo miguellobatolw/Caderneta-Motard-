@@ -120,6 +120,10 @@ button.link{background:transparent;color:var(--mute);padding:6px 0;text-decorati
 .ach.lock .ai{filter:grayscale(1);opacity:.35}
 .ach.lock b{color:var(--mute)}
 .ach.done{border-color:var(--acc)}
+.upd{position:fixed;left:8px;right:8px;bottom:calc(58px + env(safe-area-inset-bottom,0px));max-width:544px;margin:auto;z-index:55;background:var(--acc);color:var(--on-acc,#fff);border-radius:12px;padding:10px 12px;display:flex;align-items:center;gap:8px;box-shadow:0 4px 16px rgba(0,0,0,.3);font-size:14px}
+.upd.hide{display:none}
+.upd span{flex:1}
+.upd button{background:transparent;color:inherit;border:1px solid currentColor;padding:7px 10px;font-size:13px}
 </style>
 </head>
 <body>
@@ -168,6 +172,10 @@ button.link{background:transparent;color:var(--mute);padding:6px 0;text-decorati
   <div class="card">
     <b>Conquistas</b> <span class="sub" id="achCt"></span>
     <div class="achs" id="achBox"></div>
+  </div>
+  <div class="card">
+    <b>Conta e privacidade</b>
+    <div class="row"><button class="alt" id="privBtn">Política de privacidade</button><button class="alt hide" id="delBtn">Apagar a minha conta</button></div>
   </div>
 </section>
 
@@ -220,6 +228,7 @@ button.link{background:transparent;color:var(--mute);padding:6px 0;text-decorati
 </section>
 
 </main>
+<div class="upd hide" id="updBar" role="status"><span id="updTxt"></span><button id="updGo">Atualizar</button><button id="updNo">Depois</button></div>
 <nav>
   <button data-v="cad" class="on">Caderneta</button>
   <button data-v="scan">Ler QR</button>
@@ -268,7 +277,25 @@ var SUPABASE_ANON_KEY="sb_publishable_Nm2_mXpKYR9zASGtCCrvXQ_zY0oP9Pj";
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script>
 (function(){
-var APP_VERSION='v22';
+var APP_VERSION='v27';
+/* Registo de erros (curtos, sem dados pessoais): no máximo 5 por sessão, sem repetir */
+var errQ=[],errSeen={},errN=0;
+function logErr(msg,where){
+  try{
+    msg=String(msg||'').slice(0,300);where=String(where||'').replace(/[?#][^:\s]*/g,'').slice(0,200);
+    if(!msg||msg==='Script error.'||/ResizeObserver loop/.test(msg))return;
+    var k=msg+'|'+where;if(errSeen[k]||errN>=5)return;errSeen[k]=1;errN++;
+    errQ.push({m:msg,o:where});flushErr();
+  }catch(e){}
+}
+function flushErr(){
+  try{
+    if(!sb||!errQ.length)return;
+    errQ.splice(0).forEach(function(x){sb.rpc('registar_erro',{m:x.m,o:x.o,v:APP_VERSION,plat:plat()}).then(function(){},function(){});});
+  }catch(e){}
+}
+window.addEventListener('error',function(e){logErr(e.message,(e.filename||'')+':'+(e.lineno||0)+':'+(e.colno||0));});
+window.addEventListener('unhandledrejection',function(e){var r=e.reason;logErr(r&&r.message?r.message:String(r),'promise');});
 var GUEST_KEY='caderneta-motard-v1',KEY=GUEST_KEY;
 function loadSt(key){
   var o={nome:'',stamps:[]};
@@ -393,18 +420,29 @@ function addStamp(s,lg){
   msg('Carimbo adicionado: '+s.nome+' ('+s.cid+')'+(nw.length?' · 🏆 Nova conquista: '+nw.map(function(x){return x.nome;}).join(', '):''),true);
   if(navigator.vibrate)try{navigator.vibrate(120);}catch(e){}
 }
-function validar(tok,logo){
+function validar(tok,logo,pos){
   if(!sb){msg('Não foi possível validar o QR: a ligação ao servidor não está configurada.',false);return false;}
-  msg('A validar o QR…',true);
-  sb.rpc(cloud.uid?'carimbar':'ler_evento',{t:tok}).then(function(r){
+  msg(pos?'A confirmar o local…':'A validar o QR…',true);
+  var args={t:tok};if(pos&&cloud.uid){args.lat=pos.coords.latitude;args.lng=pos.coords.longitude;}
+  sb.rpc(cloud.uid?'carimbar':'ler_evento',args).then(function(r){
     if(r.error)throw r.error;
     var d=Array.isArray(r.data)?r.data[0]:r.data;
     if(!d){msg('QR não reconhecido.',false);return;}
     if(d.estado==='antes'){msg('Este evento ainda não começou (começa a '+fmt(d.inicio)+').',false);return;}
     if(d.estado==='depois'){msg('Este evento já terminou ('+fmt(d.fim)+').',false);return;}
+    if(d.estado==='local'){if(pos){msg('Não foi possível confirmar o local do evento.',false);return;}pedirLocal(tok,logo);return;}
+    if(d.estado==='longe'){msg('Estás longe do local do evento. Para carimbar tens de estar lá.',false);return;}
+    if(d.estado==='limite'){msg('Já carimbaste vários eventos hoje. Tenta amanhã.',false);return;}
     addStamp({id:d.clube,nome:d.nome,cid:d.cidade,ev:d.evento||'',data:today()},okLogo(logo)?logo:null);
   }).catch(function(){msg('Não foi possível validar o QR. Verifica a internet e tenta de novo.',false);});
   return true;
+}
+function pedirLocal(tok,logo){
+  if(!navigator.geolocation){msg('Este evento exige estares no local, mas o teu browser não tem localização.',false);return;}
+  msg('Este evento exige confirmar que estás no local. A obter a localização…',true);
+  navigator.geolocation.getCurrentPosition(function(p){validar(tok,logo,p);},function(e){
+    msg(e&&e.code===1?'Permissão de localização negada. Ativa-a nas definições do browser e lê o QR outra vez.':'Não consegui obter a localização. Tenta de novo, de preferência ao ar livre.',false);
+  },{enableHighAccuracy:true,timeout:15000,maximumAge:60000});
 }
 function handle(text,logo){
   var p=String(text||'').trim().split('|');
@@ -715,7 +753,7 @@ function setGuest(on){try{if(on)localStorage.setItem('caderneta-guest','1');else
 function redirectUrl(){return location.origin+location.pathname;}
 function unwrap(p){return p.then(function(r){if(r.error)throw r.error;return r.data;});}
 function refreshAll(){pg=null;aplicarTema(st.cor,st.fundo);renderTema();render();renderEv();}
-function showApp(){$('auth').classList.add('hide');renderAcct();registarUso();}
+function showApp(){$('auth').classList.add('hide');renderAcct();registarUso();flushErr();}
 function showAuth(){
   $('auth').classList.remove('hide');$('authLoad').classList.add('hide');$('authBox').classList.remove('hide');
   $('aSetup').style.display=cfgOK()?'none':'block';
@@ -793,7 +831,7 @@ $('aGuest').onclick=function(){setGuest(true);if(!cloud.uid){KEY=GUEST_KEY;st=lo
 
 function setSync(t){var e=$('syncSt');if(e)e.textContent=t;cloud.status=t;}
 function renderAcct(){
-  var a=$('acct');
+  var a=$('acct');$('delBtn').classList.toggle('hide',!cloud.uid);
   if(cloud.uid){
     a.innerHTML='<b title="'+esc(cloud.email||'')+'">'+esc(cloud.email||'Conta')+'</b><button class="alt sm" id="outBtn">Sair</button><span id="syncSt">'+esc(cloud.status||'')+'</span>';
     $('outBtn').onclick=logout;
@@ -907,6 +945,72 @@ function registarUso(force,instOn){
     if(!r.error)try{localStorage.setItem(k,Date.now()+'|'+sig);}catch(e){}
   },function(){});
 }
+/* Privacidade e apagar conta */
+function mkDlg(html){
+  var el=document.createElement('div');el.className='dlg';
+  el.innerHTML='<div class="box" role="dialog" aria-modal="true" style="text-align:left;max-height:85vh;overflow:auto">'+html+'</div>';
+  document.body.appendChild(el);el.onclick=function(e){if(e.target===el)el.remove();};return el;
+}
+$('privBtn').onclick=function(){
+  var el=mkDlg('<b>Política de privacidade</b>'
+   +'<p class="sub" style="margin:8px 0"><b>Dados que guardamos:</b> o teu email (para entrares), o nome e o clube que escreves, os carimbos, as conquistas e as cores que escolhes, a versão da app e se está instalada, e erros técnicos curtos (sem dados pessoais).</p>'
+   +'<p class="sub" style="margin:8px 0"><b>Para quê:</b> guardar a tua caderneta na nuvem, validar os carimbos e mostrar o ranking.</p>'
+   +'<p class="sub" style="margin:8px 0"><b>Ranking:</b> o teu nome e clube só aparecem na lista se ativares «Aparecer no ranking». Podes desativar quando quiseres.</p>'
+   +'<p class="sub" style="margin:8px 0"><b>Sem conta</b>, os carimbos ficam só neste telemóvel. Não vendemos os teus dados.</p>'
+   +'<p class="sub" style="margin:8px 0"><b>Os teus direitos:</b> podes guardar uma cópia dos teus dados («Guardar cópia»), corrigi-los a qualquer momento e apagar a conta e todos os dados em «Apagar a minha conta».</p>'
+   +'<div class="row"><button id="privOk">Fechar</button></div>');
+  el.querySelector('#privOk').onclick=function(){el.remove();};
+};
+function wipeAccount(){
+  var uid=cloud.uid;clearTimeout(cloud.timer);
+  try{localStorage.removeItem('caderneta-motard-u-'+uid);localStorage.removeItem('caderneta-uso-'+uid);}catch(e){}
+  cloud.uid=null;cloud.email='';cloud.logos={};setGuest(false);
+  if(sb)sb.auth.signOut();
+  KEY=GUEST_KEY;st=loadSt(KEY);refreshAll();renderAcct();showAuth();
+  aMsg('A tua conta e todos os dados foram apagados.',true);
+}
+$('delBtn').onclick=function(){
+  if(!cloud.uid||!sb)return;
+  var el=mkDlg('<b>Apagar a minha conta</b>'
+   +'<p class="sub" style="margin:8px 0">Vai apagar para sempre a conta, os carimbos e conquistas guardados na nuvem, o teu lugar no ranking e os logótipos guardados. Também apaga os dados deste telemóvel. Não se pode desfazer.</p>'
+   +'<button class="alt sm" id="delBk">Guardar uma cópia primeiro</button>'
+   +'<label for="delTxt">Escreve APAGAR para confirmar</label><input id="delTxt" autocomplete="off" autocapitalize="characters">'
+   +'<div class="msg" id="delMsg"></div>'
+   +'<div class="row"><button class="alt" id="delNo">Cancelar</button><button id="delGo" disabled>Apagar tudo</button></div>');
+  var q=function(i){return el.querySelector('#'+i);};
+  function dm(t){var m=q('delMsg');m.className='msg err';m.textContent=t;}
+  q('delNo').onclick=function(){el.remove();};
+  q('delBk').onclick=function(){$('bkExp').click();};
+  q('delTxt').oninput=function(){q('delGo').disabled=this.value.trim().toUpperCase()!=='APAGAR';};
+  q('delGo').onclick=function(){
+    var b=this;b.disabled=true;q('delNo').disabled=true;
+    sb.rpc('apagar_minha_conta').then(function(r){
+      if(r.error)throw r.error;
+      if(r.data==='ok'){el.remove();wipeAccount();return;}
+      q('delNo').disabled=false;b.disabled=false;
+      dm(r.data==='clube'?'Esta conta é de um clube. Pede ao administrador para a apagar.':r.data==='admin'?'Contas de administração não se apagam aqui.':'Não foi possível apagar. Tenta de novo.');
+    }).catch(function(){q('delNo').disabled=false;b.disabled=false;dm('Sem ligação. Tenta de novo.');});
+  };
+};
+/* Aviso de versão nova */
+var updAt=0,updHide=false;
+function vnum(s){var m=/^v?(\d+)/.exec(s||'');return m?+m[1]:0;}
+function checkUpd(force){
+  if(updHide||!navigator.onLine||!/^https?:$/.test(location.protocol))return;
+  if(!force&&Date.now()-updAt<18e5)return;
+  updAt=Date.now();
+  fetch(location.origin+location.pathname,{cache:'no-store'}).then(function(r){return r.ok?r.text():'';}).then(function(t){
+    var m=/var APP_VERSION='([^']+)'/.exec(t);
+    if(m&&vnum(m[1])>vnum(APP_VERSION)){$('updTxt').textContent='Há uma versão nova ('+m[1]+'). Atualiza para teres as últimas melhorias.';$('updBar').classList.remove('hide');}
+  }).catch(function(){updAt=0;});
+}
+$('updGo').onclick=function(){
+  this.disabled=true;this.textContent='A atualizar…';
+  var go=function(){location.reload();};
+  fetch(location.origin+location.pathname,{cache:'reload'}).then(go,go);
+};
+$('updNo').onclick=function(){updHide=true;$('updBar').classList.add('hide');};
+setTimeout(checkUpd,4000);
 /* Próximos eventos com contagem decrescente */
 var EVKEY='caderneta-eventos',evs=[],evAt=0;
 function loadEvCache(){
@@ -947,11 +1051,10 @@ $('rkM').onclick=function(){setRk('m');};$('rkC').onclick=function(){setRk('c');
 function rkMine(){
   var el=$('rkMine');
   if(!cloud.uid||!sb){el.innerHTML=rkHint('Entra com a tua conta para os teus carimbos contarem no ranking.');return;}
-  sb.from('carimbos').select('club,dia').then(function(r){
+  sb.rpc('meus_numeros',{ano:rkAno}).then(function(r){
     if(r.error){el.innerHTML='';return;}
-    var rows=(r.data||[]).filter(function(x){return !rkAno||String(x.dia).slice(0,4)===String(rkAno);});
-    var set={};rows.forEach(function(x){set[x.club]=1;});
-    var h='<b>Os meus números'+(rkAno?' ('+rkAno+')':'')+':</b> '+rows.length+' carimbo(s) validado(s) em '+Object.keys(set).length+' clube(s).';
+    var d=Array.isArray(r.data)?r.data[0]:r.data;d=d||{carimbos:0,clubes:0};
+    var h='<b>Os meus números'+(rkAno?' ('+rkAno+')':'')+':</b> '+d.carimbos+' carimbo(s) validado(s) em '+d.clubes+' clube(s).'+rkHint('Só contam carimbos de clubes verificados.');
     if(!st.ranking)h+=' '+rkHint('Ainda não apareces na lista dos motards.')+'<div class="row"><button id="rkOn">Aparecer no ranking</button></div>';
     el.innerHTML=h;
     var b=$('rkOn');if(b)b.onclick=function(){st.ranking=true;save();render();rkMine();loadRank();};
@@ -1075,7 +1178,7 @@ function renderAch(){
 loadEvCache();
 boot();
 renderEv();loadEv(true);
-document.addEventListener('visibilitychange',function(){if(!document.hidden){renderEv();loadEv();registarUso();}});
+document.addEventListener('visibilitychange',function(){if(!document.hidden){renderEv();loadEv();registarUso();checkUpd();flushErr();}});
 
 /* Instalar como app (ecrã inicial) */
 var inst=null;
