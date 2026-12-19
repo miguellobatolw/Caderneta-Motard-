@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+<meta charset="utf-8">
+<title>Caderneta Motard · Área dos clubes</title>
+<meta name="claude:search" content="Área reservada aos clubes da Caderneta Motard: entrada com conta do clube para gerar os cartões com QR de cada evento (PNG e PDF). Semelhante a um painel de organizador de eventos.">
+<meta name="theme-color" content="#f4f1ea">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#f4f1ea;--card:#fffdf8;--ink:#1d1b18;--mute:#6f685d;--acc:#c8341a;--line:#ddd5c5;--stamp:#1f4e8c;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#15130f;--card:#1f1c17;--ink:#f1ece2;--mute:#a39b8b;--acc:#ff6a4a;--line:#37322a;--stamp:#6fa8ff;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#15130f;--card:#1f1c17;--ink:#f1ece2;--mute:#a39b8b;--acc:#ff6a4a;--line:#37322a;--stamp:#6fa8ff;color-scheme:dark}
+*{box-sizing:border-box}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:560px;margin-inline:auto;padding-bottom:84px}
+header{padding:18px 18px 8px}
+h1{margin:0;font-size:22px;letter-spacing:.5px}
+h1 span{color:var(--acc)}
+.sub{color:var(--mute);font-size:14px}
+main{padding:8px 16px 16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
+label{display:block;font-size:13px;color:var(--mute);margin:8px 0 4px}
+input{width:100%;padding:11px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit}
+button{font:inherit;border:0;border-radius:10px;padding:11px 14px;background:var(--acc);color:var(--on-acc,#fff);font-weight:600;cursor:pointer}
+button.alt{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.stats{display:flex;gap:10px}
+.stat{flex:1;text-align:center}
+.stat b{display:block;font-size:26px;color:var(--acc)}
+.stat small{color:var(--mute)}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.slot{aspect-ratio:1;border:2px dashed var(--line);border-radius:12px;display:flex;align-items:center;justify-content:center;color:var(--line);font-size:22px}
+.stamp{aspect-ratio:1;border:3px double var(--stamp);color:var(--stamp);border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:6px;line-height:1.15;transform:rotate(var(--r,-6deg))}
+.stamp b{font-size:15px}
+.stamp i{font-style:normal;font-size:10px;opacity:.9;word-break:break-word}
+.stamp u{font-size:9px;text-decoration:none;margin-top:2px}
+.stamp.logo{position:relative;display:block;border:0;border-radius:0;padding:0}
+.stamp.logo .disc{position:absolute;inset:0;border-radius:50%;border:3px double var(--stamp);background:#fff;overflow:hidden;display:flex;align-items:center;justify-content:center;box-shadow:0 1px 4px rgba(0,0,0,.25)}
+.stamp.logo .disc img{width:74%;height:74%;object-fit:contain;display:block}
+.stamp.logo .dt{position:absolute;left:50%;bottom:-6px;transform:translateX(-50%);background:var(--stamp);color:var(--bg);font-size:9px;font-weight:700;line-height:1.4;padding:1px 7px;border-radius:8px;white-space:nowrap}
+.new{animation:pop .5s}
+@keyframes pop{0%{transform:scale(1.6) rotate(0);opacity:0}100%{opacity:1}}
+video{width:100%;border-radius:12px;background:#000;aspect-ratio:1;object-fit:cover}
+.scanbox{position:relative}
+.frame{position:absolute;inset:18%;border:3px solid #fff;border-radius:14px;box-shadow:0 0 0 999px rgba(0,0,0,.35);pointer-events:none}
+.msg{margin-top:10px;padding:10px;border-radius:10px;font-size:14px;display:none}
+.msg.ok{display:block;background:rgba(40,160,80,.15);color:var(--ink)}
+.msg.err{display:block;background:rgba(200,52,26,.15);color:var(--ink)}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;max-width:560px;margin:auto;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px)}
+nav button{flex:1;background:transparent;color:var(--mute);border-radius:0;padding:14px 2px;font-size:13px}
+nav button.on{color:var(--acc);box-shadow:inset 0 3px 0 var(--acc)}
+.qr{display:flex;justify-content:center;background:#fff;padding:12px;border-radius:12px;margin-top:10px}
+.qr canvas{width:100%;max-width:300px;height:auto;border-radius:6px}
+.hide{display:none}
+.tema-presets{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+.tema-preset{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;border:2px solid var(--line);background:var(--bg);color:var(--ink);font-size:13px;font-weight:600;text-align:left}
+.tema-preset.active{border-color:var(--acc)}
+.tema-preset i{display:block;width:26px;height:26px;border-radius:50%;flex-shrink:0;border:3px solid}
+.tema-swatches{display:flex;flex-wrap:wrap;gap:12px;margin-top:6px}
+.tema-swatch{width:40px;height:40px;border-radius:50%;border:2px solid var(--line);padding:0}
+.tema-swatch.active{border-color:var(--ink);box-shadow:0 0 0 2px var(--card),0 0 0 4px var(--ink)}
+.tema-color-input{width:46px;height:40px;padding:0;border:1px solid var(--line);border-radius:8px;background:var(--bg)}
+.free{display:flex;align-items:center;gap:10px;margin-top:12px}
+small.hint{color:var(--mute);display:block;margin-top:8px}
+
+header{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:6px}
+header .hd{flex:1;min-width:200px}
+.acct{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--mute);flex-wrap:wrap}
+.acct b{font-weight:600;color:var(--ink);max-width:170px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+button.sm{padding:6px 10px;font-size:12px;border-radius:8px}
+.authwrap{position:fixed;inset:0;z-index:100;background:var(--bg);overflow:auto;padding:max(18px,env(safe-area-inset-top,0px)) 16px 28px}
+.authbox{max-width:420px;margin:0 auto}
+.tabs{display:flex;gap:6px;margin-bottom:12px}
+.tabs button{flex:1;background:transparent;color:var(--mute);border:1px solid var(--line)}
+.tabs button.on{background:var(--acc);color:var(--on-acc,#fff);border-color:var(--acc)}
+.gbtn{width:100%;display:flex;align-items:center;justify-content:center;gap:10px;background:#fff;color:#1f1f1f;border:1px solid #dadce0}
+.or{display:flex;align-items:center;gap:10px;color:var(--mute);font-size:12px;margin:14px 0 2px}
+.or:before,.or:after{content:"";flex:1;height:1px;background:var(--line)}
+button.link{background:transparent;color:var(--mute);padding:6px 0;text-decoration:underline;font-weight:500;font-size:13px}
+</style>
+</head>
+<body>
+<header><div class="hd"><h1>ÁREA DOS <span>CLUBES</span></h1><div class="sub" id="who">Gerador de QR por evento</div></div><div class="acct" id="acct"></div></header>
+<main>
+<section id="vLogin" class="hide">
+  <div class="card">
+    <div class="sub">Acesso reservado aos clubes. A conta é criada pela organização da Caderneta Motard.</div>
+    <form id="lf" novalidate>
+      <label for="lEmail">Email do clube</label>
+      <input id="lEmail" type="email" autocomplete="email" inputmode="email" autocapitalize="none" spellcheck="false">
+      <label for="lPass">Password</label>
+      <input id="lPass" type="password" autocomplete="current-password">
+      <div class="row"><button type="submit" id="lBtn" style="width:100%">Entrar</button></div>
+    </form>
+    <div class="msg" id="lMsg"></div>
+  </div>
+  <div class="msg err" id="lSetup" style="display:none">Falta colocar SUPABASE_URL e SUPABASE_ANON_KEY no início do ficheiro.</div>
+</section>
+<section id="vGen" class="hide">
+  <div class="card">
+    <b id="cn"></b>
+    <small class="hint" style="margin-top:2px">Imprime o QR e coloca-o na sede ou no evento. O nome e a cidade vêm da conta do clube.</small>
+    <label for="cEv">Evento (opcional)</label>
+    <input id="cEv" placeholder="Ex.: Concentração 2027" maxlength="40">
+    <label for="cLogo">Logotipo do clube (opcional)</label>
+    <input type="file" id="cLogo" accept="image/*">
+    <small class="hint" id="logoInfo">O logotipo aparece no centro do QR e passa a ser o carimbo na caderneta de quem ler o QR. Usa uma imagem quadrada e nítida.</small>
+    <div class="row"><button id="genBtn">Gerar QR</button><button class="alt hide" id="dlBtn">Cartão (PNG)</button><button class="alt hide" id="pdfBtn">Cartão (PDF)</button></div>
+    <div class="qr hide" id="qrBox"><canvas id="qrCanvas" width="600" height="720"></canvas></div>
+    <small class="hint" id="qrCode"></small>
+  </div>
+</section>
+</main>
+<script>
+var SUPABASE_URL="COLOCA_AQUI";
+var SUPABASE_ANON_KEY="COLOCA_AQUI";
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script>
+(function(){
+function $(id){return document.getElementById(id);}
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+var club=null,sb=null;
+function lMsg(t){var m=$('lMsg');m.className=t?'msg err':'msg';m.textContent=t||'';}
+function view(v){$('vLogin').classList.toggle('hide',v!=='login');$('vGen').classList.toggle('hide',v!=='gen');
+  $('acct').innerHTML=v==='gen'?'<button class="alt sm" id="outBtn">Sair</button>':'';
+  if(v==='gen')$('outBtn').onclick=function(){sb.auth.signOut();};}
+function ok(){return typeof supabase!=='undefined'&&SUPABASE_URL.indexOf('COLOCA')<0&&SUPABASE_ANON_KEY.indexOf('COLOCA')<0;}
+function errPt(e){var m=String(e&&e.message||'').toLowerCase();
+  if(m.indexOf('invalid login')>=0)return 'Email ou password incorretos.';
+  if(m.indexOf('rate limit')>=0)return 'Demasiadas tentativas. Espera um pouco.';
+  if(m.indexOf('failed to fetch')>=0||m.indexOf('network')>=0)return 'Sem ligação à internet.';
+  return 'Não foi possível entrar.';}
+function enter(session){
+  if(!session){club=null;view('login');return;}
+  sb.from('clubes').select('nome,cidade').eq('user_id',session.user.id).maybeSingle().then(function(r){
+    if(r.error||!r.data){sb.auth.signOut();view('login');lMsg(r.error?'Sem ligação. Tenta de novo.':'Esta conta não tem acesso à área dos clubes.');return;}
+    club=r.data;$('cn').textContent=club.nome+' · '+club.cidade;$('who').textContent=club.nome;view('gen');lMsg('');
+  });
+}
+if(!ok()){view('login');$('lSetup').style.display='block';}
+else{
+  sb=supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY,{auth:{persistSession:true,autoRefreshToken:true}});
+  sb.auth.onAuthStateChange(function(ev,session){setTimeout(function(){enter(session);},0);});
+}
+$('lf').onsubmit=function(ev){
+  ev.preventDefault();if(!sb)return;
+  var em=$('lEmail').value.trim(),pw=$('lPass').value;
+  if(!/^\S+@\S+\.\S+$/.test(em)||!pw)return lMsg('Escreve o email e a password.');
+  $('lBtn').disabled=true;lMsg('');
+  sb.auth.signInWithPassword({email:em,password:pw}).then(function(r){$('lBtn').disabled=false;if(r.error)lMsg(errPt(r.error));$('lPass').value='';},function(e){$('lBtn').disabled=false;lMsg(errPt(e));});
+};
+
+/* Gerador de QR */
+var logoImg=null;
+$('cLogo').onchange=function(){
+  var f=this.files&&this.files[0];
+  function regen(){if(!$('qrBox').classList.contains('hide'))$('genBtn').onclick();}
+  if(!f){logoImg=null;regen();return;}
+  var url=URL.createObjectURL(f),im=new Image();
+  im.onload=function(){logoImg=im;$('logoInfo').textContent='Logotipo carregado: '+f.name+'. Vai ser o carimbo de quem ler este QR.';regen();};
+  im.onerror=function(){logoImg=null;$('logoInfo').textContent='Não consegui abrir essa imagem.';regen();};
+  im.src=url;
+};
+var cur=null;
+function fit(ctx,t,max,size,w){
+  do{ctx.font=w+' '+size+'px system-ui,sans-serif';size-=2;}while(ctx.measureText(t).width>max&&size>12);
+}
+function draw(){
+  if(!cur)return;
+  var cv2=$('qrCanvas'),g=cv2.getContext('2d'),W=600,H=720;
+  g.fillStyle='#fff';g.fillRect(0,0,W,H);
+  g.fillStyle='#111';g.textAlign='center';g.textBaseline='middle';
+  fit(g,cur.n,W-80,36,'700');g.fillText(cur.n,W/2,54);
+  var q=cur.q,n=q.getModuleCount(),qs=480,qx=60,qy=100,m=qs/n;
+  for(var r=0;r<n;r++)for(var c=0;c<n;c++){
+    if(q.isDark(r,c)){g.fillStyle='#111';g.fillRect(Math.floor(qx+c*m),Math.floor(qy+r*m),Math.ceil(m),Math.ceil(m));}
+  }
+  if(logoImg){
+    var box=qs*0.24,bx=qx+qs/2-box/2,by=qy+qs/2-box/2;
+    g.fillStyle='#fff';g.fillRect(bx-14,by-14,box+28,box+28);
+    var sc=Math.min(box/logoImg.width,box/logoImg.height),lw=logoImg.width*sc,lh=logoImg.height*sc;
+    g.drawImage(logoImg,qx+qs/2-lw/2,qy+qs/2-lh/2,lw,lh);
+  }
+  g.fillStyle='#111';fit(g,cur.c,W-80,30,'600');g.fillText(cur.c,W/2,636);
+  if(cur.e){g.fillStyle='#555';fit(g,cur.e,W-80,24,'400');g.fillText(cur.e,W/2,675);}
+}
+$('genBtn').onclick=function(){
+  if(!club)return;
+  function clean(s){return s.replace(/\|/g,' ').trim();}
+  var n=clean(club.nome),c=clean(club.cidade),e=clean($('cEv').value);
+  var id=(n+'-'+c).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+  var code='CMK1|'+id+'|'+n+'|'+c;
+  if(e||logoImg)code+='|'+e;
+  if(logoImg)code+='|L';
+  try{
+    qrcode.stringToBytes=function(t){var u=unescape(encodeURIComponent(t)),b=[];for(var i=0;i<u.length;i++)b.push(u.charCodeAt(i));return b;};
+    var q=qrcode(0,'H');q.addData(code,'Byte');q.make();
+    cur={q:q,n:n,c:c,e:e,id:id};
+    draw();
+    $('qrBox').classList.remove('hide');$('dlBtn').classList.remove('hide');$('pdfBtn').classList.remove('hide');
+    $('qrCode').textContent='Código: '+code;
+  }catch(err){$('qrCode').textContent='Texto demasiado longo para o QR.';}
+};
+function shareBlob(blob,name){
+  try{
+    var f=new File([blob],name,{type:blob.type});
+    if(navigator.canShare&&navigator.canShare({files:[f]})){navigator.share({files:[f],title:name}).catch(function(){});return true;}
+  }catch(e){}
+  return false;
+}
+function dlBlob(blob,name){
+  var u=URL.createObjectURL(blob),a=document.createElement('a');
+  a.href=u;a.download=name;a.style.display='none';document.body.appendChild(a);a.click();
+  setTimeout(function(){a.remove();URL.revokeObjectURL(u);},4000);
+}
+function out(blob,name){if(!shareBlob(blob,name))dlBlob(blob,name);}
+/* PDF a partir do canvas do QR (1 página A4, imagem JPEG) */
+function pdfFrom(canvas){
+  var jpg=atob(canvas.toDataURL('image/jpeg',0.95).split(',')[1]),n=jpg.length,img=new Uint8Array(n);
+  for(var i=0;i<n;i++)img[i]=jpg.charCodeAt(i);
+  var W=canvas.width,H=canvas.height,PW=595,PH=842,w=420,h=w*H/W,x=(PW-w)/2,y=PH-h-90;
+  var enc=function(t){var a=new Uint8Array(t.length);for(var i=0;i<t.length;i++)a[i]=t.charCodeAt(i)&255;return a;};
+  var parts=[],off=[],len=0;
+  function add(b){if(typeof b==='string')b=enc(b);parts.push(b);len+=b.length;}
+  function obj(k,body){off[k]=len;add(k+' 0 obj\n');add(body);add('\nendobj\n');}
+  var content='q '+w.toFixed(2)+' 0 0 '+h.toFixed(2)+' '+x.toFixed(2)+' '+y.toFixed(2)+' cm /Im0 Do Q';
+  add('%PDF-1.4\n');
+  obj(1,'<< /Type /Catalog /Pages 2 0 R >>');
+  obj(2,'<< /Type /Pages /Kids [3 0 R] /Count 1 >>');
+  obj(3,'<< /Type /Page /Parent 2 0 R /MediaBox [0 0 '+PW+' '+PH+'] /Resources << /XObject << /Im0 5 0 R >> >> /Contents 4 0 R >>');
+  obj(4,'<< /Length '+content.length+' >>\nstream\n'+content+'\nendstream');
+  off[5]=len;add('5 0 obj\n<< /Type /XObject /Subtype /Image /Width '+W+' /Height '+H+' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length '+n+' >>\nstream\n');add(img);add('\nendstream\nendobj\n');
+  var xr=len,t='xref\n0 6\n0000000000 65535 f \n';
+  for(var k=1;k<=5;k++)t+=String(off[k]).padStart(10,'0')+' 00000 n \n';
+  add(t+'trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n'+xr+'\n%%EOF');
+  return new Blob(parts,{type:'application/pdf'});
+}
+$('dlBtn').onclick=function(){if(cur)$('qrCanvas').toBlob(function(b){out(b,'qr-'+cur.id+'.png');},'image/png');};
+$('pdfBtn').onclick=function(){if(cur)out(pdfFrom($('qrCanvas')),'qr-'+cur.id+'.pdf');};
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,768 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+<meta charset="utf-8">
+<title>Caderneta Motard</title>
+<meta name="claude:search" content="Caderneta digital para motards: lê o QR code de cada clube com a câmara e carimba automaticamente a caderneta. Inclui gerador de QR para os clubes e passaporte de carimbos. Lê QR por câmara, foto ou PDF. Semelhante a um passaporte de viagens ou caderneta de peregrino.">
+<meta name="theme-color" content="#f4f1ea">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#f4f1ea;--card:#fffdf8;--ink:#1d1b18;--mute:#6f685d;--acc:#c8341a;--line:#ddd5c5;--stamp:#1f4e8c;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#15130f;--card:#1f1c17;--ink:#f1ece2;--mute:#a39b8b;--acc:#ff6a4a;--line:#37322a;--stamp:#6fa8ff;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#15130f;--card:#1f1c17;--ink:#f1ece2;--mute:#a39b8b;--acc:#ff6a4a;--line:#37322a;--stamp:#6fa8ff;color-scheme:dark}
+*{box-sizing:border-box}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:560px;margin-inline:auto;padding-bottom:84px}
+header{padding:18px 18px 8px}
+h1{margin:0;font-size:22px;letter-spacing:.5px}
+h1 span{color:var(--acc)}
+.sub{color:var(--mute);font-size:14px}
+main{padding:8px 16px 16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
+label{display:block;font-size:13px;color:var(--mute);margin:8px 0 4px}
+input{width:100%;padding:11px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit}
+button{font:inherit;border:0;border-radius:10px;padding:11px 14px;background:var(--acc);color:var(--on-acc,#fff);font-weight:600;cursor:pointer}
+button.alt{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.stats{display:flex;gap:10px}
+.stat{flex:1;text-align:center}
+.stat b{display:block;font-size:26px;color:var(--acc)}
+.stat small{color:var(--mute)}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.slot{aspect-ratio:1;border:2px dashed var(--line);border-radius:12px;display:flex;align-items:center;justify-content:center;color:var(--line);font-size:22px}
+.stamp{aspect-ratio:1;border:3px double var(--stamp);color:var(--stamp);border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:6px;line-height:1.15;transform:rotate(var(--r,-6deg))}
+.stamp b{font-size:15px}
+.stamp i{font-style:normal;font-size:10px;opacity:.9;word-break:break-word}
+.stamp u{font-size:9px;text-decoration:none;margin-top:2px}
+.stamp.logo{position:relative;display:block;border:0;border-radius:0;padding:0}
+.stamp.logo .disc{position:absolute;inset:0;border-radius:50%;border:3px double var(--stamp);background:#fff;overflow:hidden;display:flex;align-items:center;justify-content:center;box-shadow:0 1px 4px rgba(0,0,0,.25)}
+.stamp.logo .disc img{width:74%;height:74%;object-fit:contain;display:block}
+.stamp.logo .dt{position:absolute;left:50%;bottom:-6px;transform:translateX(-50%);background:var(--stamp);color:var(--bg);font-size:9px;font-weight:700;line-height:1.4;padding:1px 7px;border-radius:8px;white-space:nowrap}
+.new{animation:pop .5s}
+@keyframes pop{0%{transform:scale(1.6) rotate(0);opacity:0}100%{opacity:1}}
+video{width:100%;border-radius:12px;background:#000;aspect-ratio:1;object-fit:cover}
+.scanbox{position:relative}
+.frame{position:absolute;inset:18%;border:3px solid #fff;border-radius:14px;box-shadow:0 0 0 999px rgba(0,0,0,.35);pointer-events:none}
+.msg{margin-top:10px;padding:10px;border-radius:10px;font-size:14px;display:none}
+.msg.ok{display:block;background:rgba(40,160,80,.15);color:var(--ink)}
+.msg.err{display:block;background:rgba(200,52,26,.15);color:var(--ink)}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;max-width:560px;margin:auto;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px)}
+nav button{flex:1;background:transparent;color:var(--mute);border-radius:0;padding:14px 2px;font-size:13px}
+nav button.on{color:var(--acc);box-shadow:inset 0 3px 0 var(--acc)}
+.qr{display:flex;justify-content:center;background:#fff;padding:12px;border-radius:12px;margin-top:10px}
+.qr canvas{width:100%;max-width:300px;height:auto;border-radius:6px}
+.hide{display:none}
+.tema-presets{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+.tema-preset{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;border:2px solid var(--line);background:var(--bg);color:var(--ink);font-size:13px;font-weight:600;text-align:left}
+.tema-preset.active{border-color:var(--acc)}
+.tema-preset i{display:block;width:26px;height:26px;border-radius:50%;flex-shrink:0;border:3px solid}
+.tema-swatches{display:flex;flex-wrap:wrap;gap:12px;margin-top:6px}
+.tema-swatch{width:40px;height:40px;border-radius:50%;border:2px solid var(--line);padding:0}
+.tema-swatch.active{border-color:var(--ink);box-shadow:0 0 0 2px var(--card),0 0 0 4px var(--ink)}
+.tema-color-input{width:46px;height:40px;padding:0;border:1px solid var(--line);border-radius:8px;background:var(--bg)}
+.free{display:flex;align-items:center;gap:10px;margin-top:12px}
+small.hint{color:var(--mute);display:block;margin-top:8px}
+
+header{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:6px}
+header .hd{flex:1;min-width:200px}
+.acct{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--mute);flex-wrap:wrap}
+.acct b{font-weight:600;color:var(--ink);max-width:170px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+button.sm{padding:6px 10px;font-size:12px;border-radius:8px}
+.authwrap{position:fixed;inset:0;z-index:100;background:var(--bg);overflow:auto;padding:max(18px,env(safe-area-inset-top,0px)) 16px 28px}
+.authbox{max-width:420px;margin:0 auto}
+.tabs{display:flex;gap:6px;margin-bottom:12px}
+.tabs button{flex:1;background:transparent;color:var(--mute);border:1px solid var(--line)}
+.tabs button.on{background:var(--acc);color:var(--on-acc,#fff);border-color:var(--acc)}
+.gbtn{width:100%;display:flex;align-items:center;justify-content:center;gap:10px;background:#fff;color:#1f1f1f;border:1px solid #dadce0}
+.or{display:flex;align-items:center;gap:10px;color:var(--mute);font-size:12px;margin:14px 0 2px}
+.or:before,.or:after{content:"";flex:1;height:1px;background:var(--line)}
+button.link{background:transparent;color:var(--mute);padding:6px 0;text-decoration:underline;font-weight:500;font-size:13px}
+</style>
+</head>
+<body>
+<header>
+  <div class="hd">
+    <h1>CADERNETA <span>MOTARD</span></h1>
+    <div class="sub" id="who">Passaporte digital dos clubes</div>
+  </div>
+  <div class="acct" id="acct"></div>
+</header>
+<main>
+
+<section id="v-cad">
+  <div class="card">
+    <label for="nome">O meu nome / alcunha</label>
+    <input id="nome" placeholder="Ex.: Miguel “Estradeiro”" maxlength="40">
+    <div class="stats" style="margin-top:14px">
+      <div class="stat"><b id="sN">0</b><small>carimbos</small></div>
+      <div class="stat"><b id="sC">0</b><small>clubes</small></div>
+      <div class="stat"><b id="sK">0</b><small>cidades</small></div>
+    </div>
+  </div>
+  <div class="card">
+    <div class="grid" id="grid"></div>
+    <div class="row"><button class="alt" id="clear">Limpar caderneta</button></div>
+    <div class="row"><button class="alt" id="bkExp">Guardar cópia</button><button class="alt" id="bkImpBtn">Restaurar cópia</button></div>
+    <input type="file" id="bkImp" accept=".json,application/json" class="hide">
+    <div class="msg" id="bkMsg"></div>
+    <small class="hint">A cópia é um ficheiro com os teus carimbos. Guarda-o no Drive ou envia-o para ti, e restaura-o se mudares de telemóvel ou limpares o browser.</small>
+    <div class="msg err" id="clearMsg" style="display:none">Apagar todos os carimbos? <div class="row"><button id="clearYes">Sim, apagar</button><button class="alt" id="clearNo">Cancelar</button></div></div>
+  </div>
+</section>
+
+<section id="v-scan" class="hide">
+  <div class="card">
+    <div class="scanbox"><video id="vid" playsinline muted></video><div class="frame"></div></div>
+    <div class="row"><button id="startBtn">Ligar câmara</button><button class="alt" id="stopBtn">Parar</button></div>
+    <div class="row"><button class="alt" id="camBtn" style="width:100%">📷 Abrir a câmara do telemóvel</button></div>
+    <input type="file" id="camFile" accept="image/*" capture="environment" class="hide">
+    <div class="msg" id="scanMsg"></div>
+    <img id="prev" class="hide" alt="Foto analisada" style="width:100%;border-radius:12px;margin-top:10px">
+    <small class="hint">Aponta ao QR do clube. O carimbo é adicionado sozinho. · <span id="ver"></span></small>
+  </div>
+  <div class="card">
+    <b>Sem câmara?</b>
+    <label for="file">Carregar foto ou PDF do QR</label>
+    <input type="file" id="file" accept="image/*,application/pdf,.pdf">
+    <label for="manual">Ou colar o código</label>
+    <input id="manual" placeholder="CMK1|clube|Nome|Cidade|Evento">
+    <div class="row"><button id="manualBtn">Validar código</button></div>
+    <div class="msg" id="scanMsg2"></div>
+  </div>
+</section>
+
+<section id="v-estilo" class="hide">
+  <div class="card">
+    <b>Estilos prontos</b>
+    <div class="tema-presets" id="temaPresets"></div>
+  </div>
+  <div class="card">
+    <label style="margin-top:0">Cor de destaque</label>
+    <div class="tema-swatches" id="temaSwatches"></div>
+    <div class="free">
+      <input type="color" class="tema-color-input" id="temaCorLivre" value="#c8341a" aria-label="Escolher outra cor">
+      <span class="sub">Ou escolhe qualquer cor</span>
+    </div>
+    <label style="margin-top:18px">Fundo</label>
+    <div class="tema-presets" id="temaFundos"></div>
+    <div class="row"><button class="alt" id="temaReset">Repor original</button></div>
+    <small class="hint">A cor de destaque aplica-se aos carimbos, botões e separadores.</small>
+  </div>
+</section>
+
+</main>
+<nav>
+  <button data-v="cad" class="on">Caderneta</button>
+  <button data-v="scan">Ler QR</button>
+  <button data-v="estilo">Estilo</button>
+</nav>
+
+<div id="auth" class="authwrap">
+  <div class="sub" id="authLoad" style="text-align:center;padding-top:38vh">A carregar…</div>
+  <div class="authbox hide" id="authBox">
+    <h1 style="margin-top:18px">CADERNETA <span>MOTARD</span></h1>
+    <div class="sub">Entra para guardares os teus carimbos na nuvem e usares a caderneta em vários telemóveis.</div>
+    <div class="card" style="margin-top:16px">
+      <div class="tabs" id="aTabs"><button type="button" id="tLogin" class="on">Entrar</button><button type="button" id="tSignup">Criar conta</button></div>
+      <button type="button" class="gbtn" id="gBtn"><svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg> Continuar com Google</button>
+      <div class="or" id="aOr"><span>ou com email</span></div>
+      <form id="authForm" novalidate>
+        <div id="aEmailWrap">
+        <label for="aEmail">Email</label>
+        <input id="aEmail" type="email" autocomplete="email" inputmode="email" autocapitalize="none" spellcheck="false">
+        </div>
+        <label for="aPass">Password</label>
+        <input id="aPass" type="password" autocomplete="current-password">
+        <div id="aPass2Wrap" class="hide">
+          <label for="aPass2">Repetir password</label>
+          <input id="aPass2" type="password" autocomplete="new-password">
+        </div>
+        <div class="row"><button type="submit" id="aSubmit" style="width:100%">Entrar</button></div>
+      </form>
+      <div class="row" style="margin-top:2px"><button type="button" class="link" id="aForgot">Esqueci-me da password</button></div>
+      <div class="msg" id="aMsg"></div>
+    </div>
+    <div class="msg err" id="aSetup">O login ainda não está configurado: falta colocar o URL e a chave pública do Supabase no início do ficheiro (SUPABASE_URL e SUPABASE_ANON_KEY). Até lá podes usar a app sem conta.</div>
+    <div class="row"><button class="alt" id="aGuest" style="width:100%">Continuar sem conta</button></div>
+    <small class="hint">Sem conta, os carimbos ficam guardados só neste telemóvel.</small>
+  </div>
+</div>
+<script>
+/* ===== CONFIGURAÇÃO SUPABASE =====
+   Supabase → Project Settings → API: copiar "Project URL" e a chave "anon / publishable" (é pública; a segurança está nas regras RLS).
+   Authentication → Providers: ativar Email e Google. Authentication → URL Configuration: pôr o endereço da app em Site URL e Redirect URLs. */
+var SUPABASE_URL="COLOCA_AQUI";
+var SUPABASE_ANON_KEY="COLOCA_AQUI";
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script>
+(function(){
+var APP_VERSION='v12';
+var GUEST_KEY='caderneta-motard-v1',KEY=GUEST_KEY;
+function loadSt(key){
+  var o={nome:'',stamps:[]};
+  try{var raw=localStorage.getItem(key);if(raw){var p=JSON.parse(raw);if(p&&Array.isArray(p.stamps))o=p;}}catch(e){}
+  if(!o.logos||typeof o.logos!=='object'||Array.isArray(o.logos))o.logos={};
+  return o;
+}
+var st=loadSt(KEY);
+var cloud={uid:null,timer:0,logos:{}};
+function saveLocal(){try{localStorage.setItem(KEY,JSON.stringify(st));}catch(e){}}
+function save(){st.updated=Date.now();saveLocal();if(cloud.uid)schedulePush();}
+function $(id){return document.getElementById(id);}
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+function today(){var d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
+function fmt(iso){var a=iso.split('-');return a[2]+'/'+a[1]+'/'+a[0].slice(2);}
+function okLogo(l){return typeof l==='string'&&l.length<120000&&/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+\/=]+$/.test(l);}
+
+/* Navegação */
+var views=['cad','scan','estilo'];
+function show(v){
+  views.forEach(function(x){$('v-'+x).classList.toggle('hide',x!==v);});
+  document.querySelectorAll('nav button').forEach(function(b){b.classList.toggle('on',b.dataset.v===v);});
+  if(v!=='scan')stopCam();
+  window.scrollTo(0,0);
+}
+document.querySelectorAll('nav button').forEach(function(b){b.onclick=function(){show(b.dataset.v);};});
+
+/* Caderneta */
+var lastId=null;
+function render(){
+  $('nome').value=st.nome||'';
+  $('who').textContent=st.nome?('Caderneta de '+st.nome):'Passaporte digital dos clubes';
+  var clubs={},cities={};
+  st.stamps.forEach(function(s){clubs[s.id]=1;cities[s.cid.toLowerCase()]=1;});
+  $('sN').textContent=st.stamps.length;
+  $('sC').textContent=Object.keys(clubs).length;
+  $('sK').textContent=Object.keys(cities).length;
+  var h='',lgs={};
+  Object.keys(st.logos||{}).forEach(function(k){if(okLogo(st.logos[k]))lgs[k]=st.logos[k];});
+  st.stamps.forEach(function(s,i){
+    var rot0=((i*7)%13)-6;
+    if(lgs[s.id]){
+      var lab=esc(s.nome+' · '+s.cid+(s.ev?' · '+s.ev:''));
+      h+='<div class="stamp logo'+(s.uid===lastId?' new':'')+'" style="--r:'+rot0+'deg" title="'+lab+'" role="img" aria-label="'+lab+'"><div class="disc"><img src="'+lgs[s.id]+'" alt=""></div><span class="dt">'+fmt(s.data)+'</span></div>';
+      return;
+    }
+    var ini=s.nome.split(/\s+/).filter(Boolean).slice(0,3).map(function(w){return w[0];}).join('').toUpperCase();
+    var rot=((i*7)%13)-6;
+    h+='<div class="stamp'+(s.uid===lastId?' new':'')+'" style="--r:'+rot+'deg"><b>'+esc(ini)+'</b><i>'+esc(s.nome)+'</i><i>'+esc(s.cid)+'</i><u>'+fmt(s.data)+(s.ev?' · '+esc(s.ev):'')+'</u></div>';
+  });
+  var total=Math.max(9,Math.ceil((st.stamps.length+1)/3)*3);
+  for(var j=st.stamps.length;j<total;j++)h+='<div class="slot">'+(j+1)+'</div>';
+  $('grid').innerHTML=h;
+}
+$('nome').oninput=function(){st.nome=this.value.trim();save();$('who').textContent=st.nome?('Caderneta de '+st.nome):'Passaporte digital dos clubes';};
+$('clear').onclick=function(){$('clearMsg').style.display='block';};
+$('clearNo').onclick=function(){$('clearMsg').style.display='none';};
+$('clearYes').onclick=function(){st.stamps=[];st.logos={};save();$('clearMsg').style.display='none';render();};
+
+/* Leitura de código */
+function msg(t,ok){['scanMsg','scanMsg2'].forEach(function(id){var m=$(id);m.className='msg '+(ok?'ok':'err');m.textContent=t;});}
+function onDecoded(t){$('manual').value=String(t).trim();var lg=lastLogo;lastLogo=null;handle(t,lg);}
+function handle(text,logo){
+  var p=String(text||'').trim().split('|');
+  if(p[0]!=='CMK1'||p.length<4||!p[1]||!p[2]){msg('Este QR não é de um clube da caderneta.',false);return false;}
+  var s={id:p[1],nome:p[2],cid:p[3],ev:p[4]||'',data:today()};
+  s.uid=s.id+'|'+s.data+'|'+s.ev;
+  var lg=(p[5]==='L'&&okLogo(logo))?logo:null;
+  if(lg)st.logos[s.id]=lg;
+  if(st.stamps.some(function(x){return x.uid===s.uid;})){
+    if(lg){save();render();msg('Logotipo de '+s.nome+' atualizado.',true);}
+    else msg('Já tens o carimbo de '+s.nome+' para hoje.',false);
+    return true;
+  }
+  st.stamps.push(s);save();lastId=s.uid;render();
+  msg('Carimbo adicionado: '+s.nome+' ('+s.cid+')',true);
+  if(navigator.vibrate)try{navigator.vibrate(120);}catch(e){}
+  return true;
+}
+
+/* Câmara */
+var stream=null,raf=0,cv=document.createElement('canvas'),ctx=cv.getContext('2d',{willReadFrequently:true}),cooldown=0,busy=false;
+function stopCam(){
+  cancelAnimationFrame(raf);raf=0;
+  if(stream){stream.getTracks().forEach(function(t){t.stop();});stream=null;}
+  $('vid').srcObject=null;
+}
+function frameRead(v){
+  var vw=v.videoWidth,vh=v.videoHeight;
+  cv.width=vw;cv.height=vh;ctx.drawImage(v,0,0,vw,vh);
+  var p=bd?bd.detect(cv).then(function(x){if(x&&x[0]&&x[0].rawValue&&x[0].rawValue.indexOf('\ufffd')<0){grabLogo(cv,x[0].cornerPoints);return x[0].rawValue;}return null;}).catch(function(){return null;}):Promise.resolve(null);
+  return p.then(function(t){return t||jq(cv,vw,vh,720,[0,0,1,1]);});
+}
+function tick(){
+  var v=$('vid');
+  if(!stream)return;
+  if(v.readyState>=2&&v.videoWidth&&Date.now()>cooldown&&!busy){
+    busy=true;
+    frameRead(v).then(function(t){busy=false;if(t&&stream){onDecoded(t);cooldown=Date.now()+2500;}},function(){busy=false;});
+  }
+  raf=requestAnimationFrame(tick);
+}
+$('startBtn').onclick=function(){
+  stopCam();
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){msg('Câmara ao vivo indisponível. Toca em “Abrir a câmara do telemóvel”.',false);return;}
+  if(!window.jsQR&&!bd)ensureJsQR().catch(function(){msg('O leitor de QR não carregou. Verifica a internet e recarrega a página.',false);});
+  navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}}}).then(function(s){
+    stream=s;var v=$('vid');v.srcObject=s;return v.play();
+  }).then(function(){msg('À procura de QR…',true);raf=requestAnimationFrame(tick);})
+  .catch(function(){stopCam();msg('Sem acesso à câmara ao vivo. Toca em “Abrir a câmara do telemóvel”, tira foto ao QR e eu leio-o.',false);});
+};
+$('stopBtn').onclick=function(){stopCam();};
+
+/* Foto, PDF e câmara nativa */
+var cv3=document.createElement('canvas'),ctx3=cv3.getContext('2d',{willReadFrequently:true});
+var bd=null;try{if('BarcodeDetector' in window)bd=new BarcodeDetector({formats:['qr_code']});}catch(e){}
+/* Extrai o logotipo do centro do QR (a partir dos cantos detetados) */
+var lastLogo=null,lgc=document.createElement('canvas');
+function grabLogo(src,pts){
+  lastLogo=null;
+  try{
+    if(!pts||pts.length<4)return;
+    var tl=pts[0],tr=pts[1],br=pts[2],bl=pts[3],S=192,f=0.26;
+    var Ux=((tr.x-tl.x)+(br.x-bl.x))/2,Uy=((tr.y-tl.y)+(br.y-bl.y))/2;
+    var Vx=((bl.x-tl.x)+(br.x-tr.x))/2,Vy=((bl.y-tl.y)+(br.y-tr.y))/2;
+    var cx=(tl.x+tr.x+br.x+bl.x)/4,cy=(tl.y+tr.y+br.y+bl.y)/4;
+    var a=f*Ux/S,b=f*Uy/S,c=f*Vx/S,d=f*Vy/S;
+    var tx=cx-.5*f*(Ux+Vx),ty=cy-.5*f*(Uy+Vy);
+    var det=a*d-b*c;
+    if(!det||!isFinite(det))return;
+    var ia=d/det,ib=-b/det,ic=-c/det,id=a/det;
+    var ie=-(ia*tx+ic*ty),iff=-(ib*tx+id*ty);
+    lgc.width=S;lgc.height=S;
+    var g=lgc.getContext('2d');
+    g.setTransform(1,0,0,1,0,0);g.fillStyle='#fff';g.fillRect(0,0,S,S);
+    g.imageSmoothingQuality='high';
+    g.setTransform(ia,ib,ic,id,ie,iff);
+    g.drawImage(src,0,0);
+    g.setTransform(1,0,0,1,0,0);
+    lastLogo=lgc.toDataURL('image/jpeg',0.88);
+  }catch(e){lastLogo=null;}
+}
+function jq(src,w,h,max,c){
+  var sx=Math.round(w*c[0]),sy=Math.round(h*c[1]),sw=Math.max(1,Math.round(w*c[2])),sh=Math.max(1,Math.round(h*c[3]));
+  var sc=Math.min(1.5,max/Math.max(sw,sh));
+  cv3.width=Math.max(1,Math.round(sw*sc));cv3.height=Math.max(1,Math.round(sh*sc));
+  ctx3.fillStyle='#fff';ctx3.fillRect(0,0,cv3.width,cv3.height);
+  ctx3.drawImage(src,sx,sy,sw,sh,0,0,cv3.width,cv3.height);
+  var d=ctx3.getImageData(0,0,cv3.width,cv3.height);
+  var r=window.jsQR&&jsQR(d.data,d.width,d.height,{inversionAttempts:'attemptBoth'});
+  if(!r)return null;
+  var L=r.location,kx=sw/cv3.width,ky=sh/cv3.height;
+  var mp=function(q){return{x:sx+q.x*kx,y:sy+q.y*ky};};
+  grabLogo(src,[mp(L.topLeftCorner),mp(L.topRightCorner),mp(L.bottomRightCorner),mp(L.bottomLeftCorner)]);
+  return r.data||(r.binaryData&&r.binaryData.length?String.fromCharCode.apply(null,r.binaryData):null);
+}
+function decodeSrc(src,w,h){
+  var p=bd?bd.detect(src).then(function(x){if(x&&x[0]&&x[0].rawValue&&x[0].rawValue.indexOf('\ufffd')<0){grabLogo(src,x[0].cornerPoints);return x[0].rawValue;}return null;}).catch(function(){return null;}):Promise.resolve(null);
+  return p.then(function(t){
+    if(t)return t;
+    return ensureJsQR().then(run,run);
+    function run(){
+    var full=[0,0,1,1],crops=[full,[.15,.15,.7,.7],[0,0,.6,.6],[.4,0,.6,.6],[0,.4,.6,.6],[.4,.4,.6,.6],[.25,.25,.5,.5]],sizes=[1200,1800,800];
+    for(var i=0;i<crops.length;i++)for(var j=0;j<sizes.length;j++){var r=jq(src,w,h,sizes[j],crops[i]);if(r)return r;}
+    return jq(src,w,h,3000,full);
+    }
+  });
+}
+function loadScript(u){return new Promise(function(ok,no){var e=document.createElement('script');e.src=u;e.onload=ok;e.onerror=no;document.head.appendChild(e);});}
+var jsqrP=null,JSQR_URLS=['https://cdnjs.cloudflare.com/ajax/libs/jsQR/1.4.0/jsQR.js','https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js','https://unpkg.com/jsqr@1.4.0/dist/jsQR.js'];
+function ensureJsQR(){
+  if(window.jsQR)return Promise.resolve();
+  if(!jsqrP){
+    var i=0;
+    var next=function(){
+      if(window.jsQR)return;
+      if(i>=JSQR_URLS.length)throw 0;
+      return loadScript(JSQR_URLS[i++]).then(next,next);
+    };
+    jsqrP=Promise.resolve().then(next).then(function(){if(!window.jsQR)throw 0;},function(){jsqrP=null;throw 0;});
+  }
+  return jsqrP;
+}
+ensureJsQR().catch(function(){});
+var pdfReady=null;
+function loadPdfJs(){
+  if(window.pdfjsLib&&window.pdfjsWorker)return Promise.resolve();
+  if(!pdfReady){
+    var B='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
+    pdfReady=loadScript(B+'pdf.min.js').then(function(){pdfjsLib.GlobalWorkerOptions.workerSrc=B+'pdf.worker.min.js';return loadScript(B+'pdf.worker.min.js');});
+  }
+  return pdfReady;
+}
+function readPdf(f){
+  msg('A ler o PDF…',true);
+  return Promise.all([loadPdfJs(),f.arrayBuffer()]).then(function(a){
+    return pdfjsLib.getDocument({data:a[1]}).promise;
+  }).then(function(doc){
+    var n=Math.min(doc.numPages,10),i=1;
+    function next(){
+      if(i>n)return null;
+      return doc.getPage(i++).then(function(pg){
+        var vp=pg.getViewport({scale:2.5}),c=document.createElement('canvas');
+        c.width=vp.width;c.height=vp.height;
+        var g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);
+        return pg.render({canvasContext:g,viewport:vp}).promise.then(function(){return decodeSrc(c,c.width,c.height);});
+      }).then(function(t){return t||next();});
+    }
+    return next();
+  });
+}
+var prevUrl=null,lastDim='';
+function readFile(f){
+  if(!f)return;
+  var isPdf=f.type==='application/pdf'||/\.pdf$/i.test(f.name);
+  if(!window.jsQR&&!bd){
+    msg('A carregar o leitor de QR…',true);
+    ensureJsQR().then(function(){readFile(f);},function(){msg('O leitor de QR não carregou. Verifica a internet e tenta outra vez.',false);});
+    return;
+  }
+  msg(isPdf?'A ler o PDF…':'A analisar a foto…',true);
+  $('prev').classList.add('hide');
+  var job;
+  if(isPdf){job=readPdf(f);}
+  else{
+    if(prevUrl)URL.revokeObjectURL(prevUrl);
+    prevUrl=URL.createObjectURL(f);
+    job=new Promise(function(ok,no){
+      var im=new Image();
+      im.onload=function(){lastDim=(im.naturalWidth||im.width)+'x'+(im.naturalHeight||im.height);setTimeout(function(){decodeSrc(im,im.naturalWidth||im.width,im.naturalHeight||im.height).then(ok,no);},40);};
+      im.onerror=function(){no(new Error('img'));};
+      im.src=prevUrl;
+    });
+  }
+  job.then(function(t){
+    if(t){onDecoded(t);return;}
+    if(!window.jsQR&&!bd)return msg('Não foi possível carregar o leitor de QR (sem acesso aos servidores). Usa “Ou colar o código”.',false);
+    if(!isPdf){$('prev').src=prevUrl;$('prev').classList.remove('hide');}
+    msg(isPdf?'Não encontrei nenhum QR no PDF.':'Não encontrei nenhum QR. Vê a foto abaixo: o QR tem de ocupar boa parte da imagem, nítido e sem reflexos. ['+APP_VERSION+' · '+(bd?'nativo ':'')+(window.jsQR?'jsQR ':'sem jsQR ')+lastDim+']',false);
+  }).catch(function(){msg(isPdf?'Não consegui abrir o PDF (precisa de internet).':'Não consegui abrir a imagem.',false);});
+}
+$('file').onchange=function(){readFile(this.files&&this.files[0]);this.value='';};
+$('camFile').onchange=function(){readFile(this.files&&this.files[0]);this.value='';};
+$('camBtn').onclick=function(){stopCam();$('camFile').click();};
+$('manualBtn').onclick=function(){if(handle($('manual').value))$('manual').value='';};
+
+function shareBlob(blob,name){
+  try{
+    var f=new File([blob],name,{type:blob.type});
+    if(navigator.canShare&&navigator.canShare({files:[f]})){navigator.share({files:[f],title:name}).catch(function(){});return true;}
+  }catch(e){}
+  return false;
+}
+function dlBlob(blob,name){
+  var u=URL.createObjectURL(blob),a=document.createElement('a');
+  a.href=u;a.download=name;a.style.display='none';document.body.appendChild(a);a.click();
+  setTimeout(function(){a.remove();URL.revokeObjectURL(u);},4000);
+}
+function saveBlob(blob,name,direct){
+  if(direct&&shareBlob(blob,name))return;
+  if(direct){dlBlob(blob,name);return;}
+  var isImg=/^image\//.test(blob.type),u=URL.createObjectURL(blob);
+  var o=document.createElement('div');
+  o.style.cssText='position:fixed;inset:0;z-index:99;background:rgba(0,0,0,.88);overflow:auto;padding:16px;display:flex;flex-direction:column;align-items:center;gap:12px;color:#fff;font:15px system-ui,sans-serif';
+  o.innerHTML='<b>'+(isImg?'Guardar imagem':'Guardar PDF')+'</b>'
+    +(isImg?'<img src="'+u+'" style="max-width:100%;max-height:55vh;border-radius:10px;background:#fff"><small style="text-align:center;opacity:.8">Mantém o dedo premido na imagem e escolhe “Descarregar imagem”, ou usa o botão abaixo.</small>'
+            :'<small style="text-align:center;opacity:.8">Toca em “Partilhar / Guardar” e escolhe “Guardar em Ficheiros” ou outra app.</small>')
+    +'<div class="row" style="justify-content:center"><button id="svShare">Partilhar / Guardar</button>'
+    +'<button class="alt" id="svDl">Descarregar</button>'
+    +(isImg?'':'<button class="alt" id="svOpen">Abrir</button>')
+    +'<button class="alt" id="svX">Fechar</button></div><small id="svMsg" style="opacity:.8"></small>';
+  document.body.appendChild(o);
+  function q(id){return o.querySelector('#'+id);}
+  q('svShare').onclick=function(){if(!shareBlob(blob,name))q('svMsg').textContent='Partilha indisponível neste modo. Tenta “Descarregar”.';};
+  q('svDl').onclick=function(){dlBlob(blob,name);q('svMsg').textContent='Se aparecer “Falha ao guardar”, usa “Partilhar / Guardar”.';};
+  if(q('svOpen'))q('svOpen').onclick=function(){window.open(u,'_blank');};
+  q('svX').onclick=function(){o.remove();URL.revokeObjectURL(u);};
+}
+/* Cópia de segurança */
+function bkMsg(t,ok){var m=$('bkMsg');m.className='msg '+(ok?'ok':'err');m.textContent=t;}
+$('bkExp').onclick=function(){
+  var d={app:'caderneta-motard',v:1,nome:st.nome||'',stamps:st.stamps,logos:st.logos};
+  saveBlob(new Blob([JSON.stringify(d,null,1)],{type:'application/json'}),'caderneta-motard-'+today()+'.json',true);
+  bkMsg('Cópia preparada com '+st.stamps.length+' carimbo(s).',true);
+};
+$('bkImpBtn').onclick=function(){$('bkImp').click();};
+$('bkImp').onchange=function(){
+  var f=this.files&&this.files[0];this.value='';if(!f)return;
+  f.text().then(function(t){
+    var d=JSON.parse(t);
+    if(!d||d.app!=='caderneta-motard'||!Array.isArray(d.stamps))throw 0;
+    var have={},add=0,dup=0;
+    st.stamps.forEach(function(x){have[x.uid]=1;});
+    d.stamps.forEach(function(x){
+      if(!x||typeof x.id!=='string'||typeof x.nome!=='string'||typeof x.cid!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(x.data))return;
+      var n={id:x.id,nome:x.nome,cid:x.cid,ev:String(x.ev||''),data:x.data};
+      n.uid=n.id+'|'+n.data+'|'+n.ev;
+      if(have[n.uid]){dup++;return;}
+      have[n.uid]=1;st.stamps.push(n);add++;
+    });
+    st.stamps.sort(function(a,b){return a.data<b.data?-1:a.data>b.data?1:0;});
+    if(d.logos&&typeof d.logos==='object'&&!Array.isArray(d.logos))Object.keys(d.logos).forEach(function(k){if(okLogo(d.logos[k])&&!st.logos[k])st.logos[k]=d.logos[k];});
+    if(!st.nome&&typeof d.nome==='string')st.nome=d.nome.slice(0,40);
+    save();render();
+    bkMsg('Restaurados '+add+' carimbo(s)'+(dup?' ('+dup+' já existiam)':'')+'.',true);
+  }).catch(function(){bkMsg('Esse ficheiro não é uma cópia da Caderneta Motard.',false);});
+};
+
+/* Estilo (paleta personalizável) */
+var COR_REF='#c8341a';
+var FUNDOS={
+  auto:{nome:'Automático'},
+  claro:{nome:'Claro',bg:'#f4f1ea',card:'#fffdf8',ink:'#1d1b18',mute:'#6f685d',line:'#ddd5c5',scheme:'light'},
+  preto:{nome:'Preto',bg:'#151513',card:'#1f1f1a',ink:'#f1ece2',mute:'#8c8c7f',line:'#2c2c25',scheme:'dark'},
+  azul:{nome:'Azul noite',bg:'#0f1624',card:'#172033',ink:'#e9edf5',mute:'#8a94a8',line:'#243049',scheme:'dark'},
+  vinho:{nome:'Vinho',bg:'#1a1214',card:'#25191c',ink:'#f3e9ea',mute:'#9a8589',line:'#3a272c',scheme:'dark'}
+};
+var TEMAS=[['Vermelho','#E5484D'],['Laranja','#FF7A1A'],['Lima','#C6F135'],['Azul','#3B9BFF'],['Roxo','#A66BFF'],['Rosa','#FF5FA2']];
+var ESTILOS=[
+  {nome:'Original',cor:null,fundo:'auto'},
+  {nome:'Preto e vermelho',cor:'#E5484D',fundo:'preto'},
+  {nome:'Azul noite',cor:'#3B9BFF',fundo:'azul'},
+  {nome:'Vinho e rosa',cor:'#FF5FA2',fundo:'vinho'},
+  {nome:'Clássico claro',cor:'#C8341A',fundo:'claro'},
+  {nome:'Lima e preto',cor:'#C6F135',fundo:'preto'}
+];
+function corValida(c){return typeof c==='string'&&/^#[0-9a-fA-F]{6}$/.test(c);}
+function lum(h){
+  var a=[1,3,5].map(function(i){var v=parseInt(h.slice(i,i+2),16)/255;return v<=0.03928?v/12.92:Math.pow((v+0.055)/1.055,2.4);});
+  return 0.2126*a[0]+0.7152*a[1]+0.0722*a[2];
+}
+function aplicarTema(cor,fundo){
+  var r=document.documentElement.style;
+  if(corValida(cor)){
+    r.setProperty('--acc',cor);r.setProperty('--stamp',cor);
+    r.setProperty('--on-acc',lum(cor)>0.4?'#151513':'#ffffff');
+  }else{['--acc','--stamp','--on-acc'].forEach(function(k){r.removeProperty(k);});}
+  var f=FUNDOS[fundo];
+  if(f&&fundo!=='auto'){
+    r.setProperty('--bg',f.bg);r.setProperty('--card',f.card);r.setProperty('--ink',f.ink);
+    r.setProperty('--mute',f.mute);r.setProperty('--line',f.line);r.colorScheme=f.scheme;
+  }else{['--bg','--card','--ink','--mute','--line'].forEach(function(k){r.removeProperty(k);});r.colorScheme='';}
+  var m=document.querySelector('meta[name="theme-color"]');
+  if(m)m.setAttribute('content',getComputedStyle(document.documentElement).getPropertyValue('--bg').trim()||'#f4f1ea');
+}
+function renderTema(){
+  var cor=corValida(st.cor)?st.cor.toLowerCase():null,fundo=FUNDOS[st.fundo]?st.fundo:'auto';
+  $('temaPresets').innerHTML=ESTILOS.map(function(e,i){
+    var on=(e.cor?e.cor.toLowerCase():null)===cor&&e.fundo===fundo;
+    var bg=e.fundo==='auto'?'linear-gradient(135deg,#f4f1ea 50%,#15130f 50%)':FUNDOS[e.fundo].bg;
+    return '<button type="button" class="tema-preset'+(on?' active':'')+'" data-i="'+i+'"><i style="background:'+bg+';border-color:'+(e.cor||'#c8341a')+'"></i>'+esc(e.nome)+'</button>';
+  }).join('');
+  $('temaSwatches').innerHTML=TEMAS.map(function(t){
+    return '<button type="button" class="tema-swatch'+(t[1].toLowerCase()===cor?' active':'')+'" style="background:'+t[1]+'" title="'+t[0]+'" aria-label="'+t[0]+'" data-c="'+t[1]+'"></button>';
+  }).join('');
+  $('temaFundos').innerHTML=Object.keys(FUNDOS).map(function(k){
+    var f=FUNDOS[k],bg=k==='auto'?'linear-gradient(135deg,#f4f1ea 50%,#15130f 50%)':f.bg;
+    return '<button type="button" class="tema-preset'+(k===fundo?' active':'')+'" data-f="'+k+'"><i style="background:'+bg+';border-color:var(--line)"></i>'+f.nome+'</button>';
+  }).join('');
+  $('temaCorLivre').value=cor||COR_REF;
+}
+function guardarTema(cor,fundo){
+  st.cor=corValida(cor)?cor:null;st.fundo=FUNDOS[fundo]?fundo:'auto';
+  save();aplicarTema(st.cor,st.fundo);renderTema();
+}
+$('temaPresets').onclick=function(e){var b=e.target.closest('button');if(!b)return;var s=ESTILOS[+b.dataset.i];if(s)guardarTema(s.cor,s.fundo);};
+$('temaSwatches').onclick=function(e){var b=e.target.closest('button');if(b)guardarTema(b.dataset.c,st.fundo);};
+$('temaFundos').onclick=function(e){var b=e.target.closest('button');if(b)guardarTema(st.cor,b.dataset.f);};
+$('temaCorLivre').oninput=function(){aplicarTema(this.value,st.fundo);};
+$('temaCorLivre').onchange=function(){guardarTema(this.value,st.fundo);};
+$('temaReset').onclick=function(){guardarTema(null,'auto');};
+
+
+/* ===== Conta (Supabase Auth) e sincronização (Postgres) ===== */
+var sb=null,authMode='login',recovering=false;
+function cfgOK(){return typeof supabase!=='undefined'&&typeof SUPABASE_URL==='string'&&typeof SUPABASE_ANON_KEY==='string'&&SUPABASE_URL.indexOf('COLOCA')<0&&SUPABASE_ANON_KEY.indexOf('COLOCA')<0;}
+function isGuest(){try{return localStorage.getItem('caderneta-guest')==='1';}catch(e){return false;}}
+function setGuest(on){try{if(on)localStorage.setItem('caderneta-guest','1');else localStorage.removeItem('caderneta-guest');}catch(e){}}
+function redirectUrl(){return location.origin+location.pathname;}
+function unwrap(p){return p.then(function(r){if(r.error)throw r.error;return r.data;});}
+function refreshAll(){aplicarTema(st.cor,st.fundo);renderTema();render();}
+function showApp(){$('auth').classList.add('hide');renderAcct();}
+function showAuth(){
+  $('auth').classList.remove('hide');$('authLoad').classList.add('hide');$('authBox').classList.remove('hide');
+  $('aSetup').style.display=cfgOK()?'none':'block';
+  if(!recovering)aMsg('',true);
+}
+function aMsg(t,ok){var m=$('aMsg');if(!t){m.className='msg';m.textContent='';return;}m.className='msg '+(ok?'ok':'err');m.textContent=t;}
+function setMode(m){
+  authMode=m;
+  var rec=m==='recover';
+  $('tLogin').classList.toggle('on',m==='login');$('tSignup').classList.toggle('on',m==='signup');
+  $('aTabs').classList.toggle('hide',rec);$('gBtn').classList.toggle('hide',rec);$('aOr').classList.toggle('hide',rec);
+  $('aEmailWrap').classList.toggle('hide',rec);
+  $('aPass2Wrap').classList.toggle('hide',m==='login');
+  $('aSubmit').textContent=rec?'Guardar nova password':(m==='signup'?'Criar conta':'Entrar');
+  $('aPass').setAttribute('autocomplete',m==='login'?'current-password':'new-password');
+  $('aForgot').classList.toggle('hide',m!=='login');
+  aMsg('',true);
+}
+function errPt(e){
+  var c=String(e&&e.code||''),m=String(e&&e.message||'').toLowerCase();
+  if(c==='invalid_credentials'||m.indexOf('invalid login credentials')>=0)return 'Email ou password incorretos.';
+  if(c==='email_not_confirmed'||m.indexOf('email not confirmed')>=0)return 'Ainda não confirmaste o email. Abre o email que te enviámos.';
+  if(c==='user_already_exists'||m.indexOf('already registered')>=0)return 'Já existe uma conta com este email. Tenta “Entrar”.';
+  if(c==='weak_password'||m.indexOf('password should be')>=0)return 'A password é fraca: usa pelo menos 6 caracteres.';
+  if(c==='same_password')return 'A nova password tem de ser diferente da anterior.';
+  if(c==='over_request_rate_limit'||c==='over_email_send_rate_limit'||m.indexOf('rate limit')>=0)return 'Demasiadas tentativas. Espera um pouco e tenta de novo.';
+  if(c==='provider_disabled'||c==='validation_failed'||m.indexOf('provider is not enabled')>=0)return 'Este método de login não está ativado no Supabase.';
+  if(c==='signup_disabled')return 'O registo de contas novas está desativado.';
+  if(m.indexOf('failed to fetch')>=0||m.indexOf('network')>=0)return 'Sem ligação à internet.';
+  if(m.indexOf('invalid')>=0&&m.indexOf('email')>=0)return 'Email inválido.';
+  return 'Erro: '+(e&&e.message||c||'desconhecido');
+}
+function needCfg(){if(cfgOK())return true;aMsg('O login ainda não está configurado neste ficheiro (SUPABASE_URL e SUPABASE_ANON_KEY).',false);return false;}
+function busyAuth(on){['aSubmit','gBtn'].forEach(function(id){$(id).disabled=on;});}
+function doneAuth(p){
+  busyAuth(true);aMsg('',true);
+  return p.then(function(){busyAuth(false);},function(e){busyAuth(false);aMsg(errPt(e),false);});
+}
+$('tLogin').onclick=function(){setMode('login');};
+$('tSignup').onclick=function(){setMode('signup');};
+$('authForm').onsubmit=function(ev){
+  ev.preventDefault();
+  if(!needCfg())return;
+  var pw=$('aPass').value;
+  if(authMode==='recover'){
+    if(pw.length<6)return aMsg('A password tem de ter pelo menos 6 caracteres.',false);
+    if(pw!==$('aPass2').value)return aMsg('As passwords não coincidem.',false);
+    return doneAuth(unwrap(sb.auth.updateUser({password:pw})).then(function(){
+      recovering=false;setMode('login');
+      return sb.auth.getSession().then(function(r){var ss=r.data&&r.data.session;if(ss)onUser(ss.user);});
+    }));
+  }
+  var em=$('aEmail').value.trim();
+  if(!/^\S+@\S+\.\S+$/.test(em))return aMsg('Email inválido.',false);
+  if(pw.length<6)return aMsg('A password tem de ter pelo menos 6 caracteres.',false);
+  if(authMode==='signup'){
+    if(pw!==$('aPass2').value)return aMsg('As passwords não coincidem.',false);
+    doneAuth(unwrap(sb.auth.signUp({email:em,password:pw,options:{emailRedirectTo:redirectUrl()}})).then(function(d){
+      if(d.user&&d.user.identities&&d.user.identities.length===0)throw {code:'user_already_exists'};
+      if(!d.session){setMode('login');aMsg('Conta criada! Abre o email que te enviámos, confirma o endereço e depois entra aqui.',true);}
+    }));
+  }else doneAuth(unwrap(sb.auth.signInWithPassword({email:em,password:pw})));
+};
+$('gBtn').onclick=function(){
+  if(!needCfg())return;
+  doneAuth(unwrap(sb.auth.signInWithOAuth({provider:'google',options:{redirectTo:redirectUrl()}})));
+};
+$('aForgot').onclick=function(){
+  if(!needCfg())return;
+  var em=$('aEmail').value.trim();
+  if(!/^\S+@\S+\.\S+$/.test(em))return aMsg('Escreve o teu email em cima e volta a carregar aqui.',false);
+  unwrap(sb.auth.resetPasswordForEmail(em,{redirectTo:redirectUrl()})).then(function(){aMsg('Enviámos um email para repor a password (vê também o spam).',true);},function(e){aMsg(errPt(e),false);});
+};
+$('aGuest').onclick=function(){setGuest(true);if(!cloud.uid){KEY=GUEST_KEY;st=loadSt(KEY);refreshAll();}showApp();};
+
+function setSync(t){var e=$('syncSt');if(e)e.textContent=t;cloud.status=t;}
+function renderAcct(){
+  var a=$('acct');
+  if(cloud.uid){
+    a.innerHTML='<b title="'+esc(cloud.email||'')+'">'+esc(cloud.email||'Conta')+'</b><button class="alt sm" id="outBtn">Sair</button><span id="syncSt">'+esc(cloud.status||'')+'</span>';
+    $('outBtn').onclick=logout;
+  }else{
+    a.innerHTML='<button class="alt sm" id="inBtn">Entrar / criar conta</button>';
+    $('inBtn').onclick=function(){setGuest(false);showAuth();};
+  }
+}
+function logout(){
+  clearTimeout(cloud.timer);
+  var done=function(){
+    cloud.uid=null;cloud.email='';cloud.logos={};setGuest(false);
+    if(sb)sb.auth.signOut();
+    KEY=GUEST_KEY;st=loadSt(KEY);refreshAll();renderAcct();showAuth();
+  };
+  doPush().then(done,done);
+}
+
+/* Postgres: tabela caderneta (1 linha por utilizador) + caderneta_logos (1 linha por clube) */
+function cleanStamps(a){
+  var out=[],have={};
+  (Array.isArray(a)?a:[]).forEach(function(x){
+    if(!x||typeof x.id!=='string'||typeof x.nome!=='string'||typeof x.cid!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(x.data))return;
+    var n={id:x.id,nome:x.nome,cid:x.cid,ev:String(x.ev||''),data:x.data};
+    n.uid=n.id+'|'+n.data+'|'+n.ev;
+    if(have[n.uid])return;have[n.uid]=1;out.push(n);
+  });
+  out.sort(function(a,b){return a.data<b.data?-1:a.data>b.data?1:0;});
+  return out;
+}
+function schedulePush(){
+  clearTimeout(cloud.timer);setSync('a guardar…');
+  cloud.timer=setTimeout(doPush,1500);
+}
+function doPush(){
+  if(!cloud.uid||!sb)return Promise.resolve(false);
+  clearTimeout(cloud.timer);
+  var uid=cloud.uid,adds={},rows=[],dels=[];
+  Object.keys(st.logos).forEach(function(k){
+    if(okLogo(st.logos[k])&&cloud.logos[k]!==st.logos[k]){adds[k]=st.logos[k];rows.push({user_id:uid,club_id:k,img:st.logos[k]});}
+  });
+  Object.keys(cloud.logos).forEach(function(k){if(!st.logos[k])dels.push(k);});
+  setSync('a guardar…');
+  var steps=[sb.from('caderneta').upsert({user_id:uid,nome:st.nome||'',stamps:st.stamps,cor:st.cor||null,fundo:st.fundo||'auto',updated:st.updated||Date.now()})];
+  if(rows.length)steps.push(sb.from('caderneta_logos').upsert(rows));
+  if(dels.length)steps.push(sb.from('caderneta_logos').delete().eq('user_id',uid).in('club_id',dels));
+  return Promise.all(steps).then(function(rs){
+    rs.forEach(function(r){if(r.error)throw r.error;});
+    Object.keys(adds).forEach(function(k){cloud.logos[k]=adds[k];});
+    dels.forEach(function(k){delete cloud.logos[k];});
+    setSync('☁ guardado');return true;
+  }).catch(function(){setSync('sem ligação · guardado no telemóvel');return false;});
+}
+function onUser(u){
+  var uid=u.uid||u.id;
+  cloud.uid=uid;cloud.email=u.email||'';cloud.logos={};KEY='caderneta-motard-u-'+uid;st=loadSt(KEY);
+  setGuest(false);setSync('a sincronizar…');
+  Promise.all([
+    sb.from('caderneta').select('*').eq('user_id',uid).maybeSingle(),
+    sb.from('caderneta_logos').select('club_id,img').eq('user_id',uid)
+  ]).then(function(r){
+    if(r[0].error)throw r[0].error;if(r[1].error)throw r[1].error;
+    var d=r[0].data,cl={};
+    (r[1].data||[]).forEach(function(row){if(okLogo(row.img))cl[row.club_id]=row.img;});
+    cloud.logos=cl;
+    if(d&&(Number(d.updated)||0)>(st.updated||0)){
+      st={nome:String(d.nome||'').slice(0,40),stamps:cleanStamps(d.stamps),logos:Object.assign({},cl),cor:corValida(d.cor)?d.cor:null,fundo:FUNDOS[d.fundo]?d.fundo:'auto',updated:Number(d.updated)};
+    }
+  }).then(function(){
+    /* junta o que foi feito sem conta neste telemóvel (uma só vez) */
+    var g=loadSt(GUEST_KEY),had=g.stamps.length>0||Object.keys(g.logos).length>0;
+    if(had){
+      st.stamps=cleanStamps(st.stamps.concat(g.stamps));
+      Object.keys(g.logos).forEach(function(k){if(okLogo(g.logos[k])&&!st.logos[k])st.logos[k]=g.logos[k];});
+      if(!st.nome&&g.nome)st.nome=String(g.nome).slice(0,40);
+      st.updated=Date.now();
+    }
+    saveLocal();refreshAll();showApp();
+    return doPush().then(function(ok){if(ok&&had){try{localStorage.removeItem(GUEST_KEY);}catch(e){}}});
+  }).catch(function(){
+    saveLocal();refreshAll();showApp();setSync('sem ligação · guardado no telemóvel');
+  });
+}
+function boot(){
+  refreshAll();$('ver').textContent=APP_VERSION;
+  if(!cfgOK()){if(isGuest())showApp();else showAuth();return;}
+  try{
+    sb=supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
+  }catch(e){if(isGuest())showApp();else showAuth();return;}
+  sb.auth.onAuthStateChange(function(ev,session){
+    setTimeout(function(){
+      if(ev==='PASSWORD_RECOVERY'){recovering=true;showAuth();setMode('recover');return;}
+      if(recovering)return;
+      if(session&&session.user){if(cloud.uid!==session.user.id)onUser(session.user);}
+      else if(ev==='SIGNED_OUT'||ev==='INITIAL_SESSION'){
+        cloud.uid=null;
+        if(isGuest()){KEY=GUEST_KEY;st=loadSt(KEY);refreshAll();showApp();}else showAuth();
+      }
+    },0);
+  });
+}
+boot();
+
+})();
+</script>
+</body>
+</html>
