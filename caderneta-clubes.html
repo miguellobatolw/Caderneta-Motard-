@@ -142,6 +142,7 @@ function setMode(m){mode=m;var sg=m==='signup';
   $('lPass').setAttribute('autocomplete',sg?'new-password':'current-password');lMsg('');}
 $('tL').onclick=function(){setMode('login');};$('tS').onclick=function(){setMode('signup');};
 function errPt(e){var c=String(e&&e.code||''),m=String(e&&e.message||'').toLowerCase();
+  if(c==='conta_existente')return 'Já existe uma conta com este email e a password é diferente. Usa o separador “Entrar” ou outro email.';
   if(c==='nome')return 'Já existe um clube com este nome. Escolhe outro.';
   if(m.indexOf('invalid login')>=0)return 'Email ou password incorretos.';
   if(c==='user_already_exists'||m.indexOf('already registered')>=0)return 'Já existe uma conta com este email. Entra com a password dessa conta.';
@@ -161,7 +162,7 @@ function run(session){
   if(!session){club=null;view('login');return Promise.resolve();}
   var u=session.user;
   return sb.from('clubes').select('nome,cidade').eq('user_id',u.id).maybeSingle().then(function(r){
-    if(r.error){view('login');lMsg('Sem ligação. Tenta de novo.');return;}
+    if(r.error){sb.auth.signOut();view('login');var em=String(r.error.message||'');lMsg(/fetch|network/i.test(em)?'Sem ligação. Tenta de novo.':'Erro do Supabase: '+em+' (confirma que correste o supabase-setup.sql)');return;}
     if(r.data){club=r.data;ready();return;}
     var md=u.user_metadata||{},n=pending?pending.n:md.clube_nome,c=pending?pending.c:md.clube_cidade;
     if(n&&c)return register(u.id,n,c);
@@ -195,7 +196,11 @@ $('lf').onsubmit=function(ev){
     pending={n:n,c:c};
     return sb.auth.signUp({email:em,password:pw,options:{data:{clube_nome:n,clube_cidade:c}}});
   }).then(function(r){
-    if(r.error)throw r.error;
+    if(r.error){
+      if(r.error.code==='user_already_exists'||/already registered/i.test(r.error.message||''))
+        return sb.auth.signInWithPassword({email:em,password:pw}).then(function(x){if(x.error)throw {code:'conta_existente'};});
+      throw r.error;
+    }
     var d=r.data;
     if(d.user&&d.user.identities&&d.user.identities.length===0){
       return sb.auth.signInWithPassword({email:em,password:pw}).then(function(x){if(x.error)throw x.error;});
