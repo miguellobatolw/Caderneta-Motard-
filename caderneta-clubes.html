@@ -272,7 +272,26 @@ function dlBlob(blob,name){
   a.href=u;a.download=name;a.style.display='none';document.body.appendChild(a);a.click();
   setTimeout(function(){a.remove();URL.revokeObjectURL(u);},4000);
 }
-function out(blob,name){if(!shareBlob(blob,name))dlBlob(blob,name);}
+function saveBlob(blob,name,direct){
+  if(direct&&shareBlob(blob,name))return;
+  if(direct){dlBlob(blob,name);return;}
+  var isImg=/^image\//.test(blob.type),u=URL.createObjectURL(blob);
+  var o=document.createElement('div');
+  o.style.cssText='position:fixed;inset:0;z-index:99;background:rgba(0,0,0,.88);overflow:auto;padding:16px;display:flex;flex-direction:column;align-items:center;gap:12px;color:#fff;font:15px system-ui,sans-serif';
+  o.innerHTML='<b>'+(isImg?'Guardar imagem':'Guardar PDF')+'</b>'
+    +(isImg?'<img src="'+u+'" style="max-width:100%;max-height:55vh;border-radius:10px;background:#fff"><small style="text-align:center;opacity:.8">Mantém o dedo premido na imagem e escolhe “Descarregar imagem”, ou usa o botão abaixo.</small>'
+            :'<small style="text-align:center;opacity:.8">Toca em “Partilhar / Guardar” e escolhe “Guardar em Ficheiros” ou outra app.</small>')
+    +'<div class="row" style="justify-content:center"><button id="svShare">Partilhar / Guardar</button>'
+    +'<button class="alt" id="svDl">Descarregar</button>'
+    +(isImg?'':'<button class="alt" id="svOpen">Abrir</button>')
+    +'<button class="alt" id="svX">Fechar</button></div><small id="svMsg" style="opacity:.8"></small>';
+  document.body.appendChild(o);
+  function q(id){return o.querySelector('#'+id);}
+  q('svShare').onclick=function(){if(!shareBlob(blob,name))q('svMsg').textContent='Partilha indisponível neste modo. Tenta “Descarregar”.';};
+  q('svDl').onclick=function(){dlBlob(blob,name);q('svMsg').textContent='Se aparecer “Falha ao guardar”, usa “Partilhar / Guardar”.';};
+  if(q('svOpen'))q('svOpen').onclick=function(){window.open(u,'_blank');};
+  q('svX').onclick=function(){o.remove();URL.revokeObjectURL(u);};
+}
 /* PDF a partir do canvas do QR (1 página A4, imagem JPEG) */
 function pdfFrom(canvas){
   var jpg=atob(canvas.toDataURL('image/jpeg',0.95).split(',')[1]),n=jpg.length,img=new Uint8Array(n);
@@ -294,8 +313,8 @@ function pdfFrom(canvas){
   add(t+'trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n'+xr+'\n%%EOF');
   return new Blob(parts,{type:'application/pdf'});
 }
-$('dlBtn').onclick=function(){if(cur)$('qrCanvas').toBlob(function(b){out(b,'qr-'+cur.id+'.png');},'image/png');};
-$('pdfBtn').onclick=function(){if(cur)out(pdfFrom($('qrCanvas')),'qr-'+cur.id+'.pdf');};
+$('dlBtn').onclick=function(){if(cur)$('qrCanvas').toBlob(function(b){saveBlob(b,'qr-'+cur.id+'.png');},'image/png');};
+$('pdfBtn').onclick=function(){if(cur)saveBlob(pdfFrom($('qrCanvas')),'qr-'+cur.id+'.pdf');};
 })();
 </script>
 </body>
