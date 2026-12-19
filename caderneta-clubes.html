@@ -92,13 +92,14 @@ button.link{background:transparent;color:var(--mute);padding:6px 0;text-decorati
         <label for="sCid">Cidade</label>
         <input id="sCid" maxlength="30" placeholder="Ex.: Ponte de Sor" autocomplete="address-level2">
       </div>
-      <label for="lEmail">Email do clube</label>
-      <input id="lEmail" type="email" autocomplete="email" inputmode="email" autocapitalize="none" spellcheck="false">
+      <div id="eWrap"><label for="lEmail">Email do clube</label>
+      <input id="lEmail" type="email" autocomplete="email" inputmode="email" autocapitalize="none" spellcheck="false"></div>
       <label for="lPass">Password</label>
       <input id="lPass" type="password" autocomplete="current-password">
       <div id="sPass2" class="hide"><label for="lPass2">Repetir password</label><input id="lPass2" type="password" autocomplete="new-password"></div>
       <div class="row"><button type="submit" id="lBtn" style="width:100%">Entrar</button></div>
     </form>
+    <div class="row" id="fRow" style="margin-top:2px"><button type="button" class="link" id="lForgot">Esqueci-me da password</button></div>
     <div class="msg" id="lMsg"></div>
   </div>
   <div class="msg err" id="lSetup" style="display:none">Falta colocar SUPABASE_URL e SUPABASE_ANON_KEY no início do ficheiro.</div>
@@ -107,14 +108,25 @@ button.link{background:transparent;color:var(--mute);padding:6px 0;text-decorati
   <div class="card">
     <b id="cn"></b>
     <small class="hint" style="margin-top:2px">Imprime o QR e coloca-o na sede ou no evento. O nome e a cidade vêm da conta do clube.</small>
-    <label for="cEv">Evento (opcional)</label>
+    <label for="cEv">Nome do evento</label>
     <input id="cEv" placeholder="Ex.: Concentração 2027" maxlength="40">
+    <label for="cIni">Primeiro dia</label>
+    <input id="cIni" type="date">
+    <label for="cFim">Último dia</label>
+    <input id="cFim" type="date">
+    <small class="hint">O QR só carimba entre estas datas (no máximo 15 dias).</small>
     <label for="cLogo">Logotipo do clube (opcional)</label>
     <input type="file" id="cLogo" accept="image/*">
     <small class="hint" id="logoInfo">O logotipo aparece no centro do QR e passa a ser o carimbo na caderneta de quem ler o QR. Usa uma imagem quadrada e nítida.</small>
     <div class="row"><button id="genBtn">Gerar QR</button><button class="alt hide" id="dlBtn">Cartão (PNG)</button><button class="alt hide" id="pdfBtn">Cartão (PDF)</button></div>
     <div class="qr hide" id="qrBox"><canvas id="qrCanvas" width="600" height="720"></canvas></div>
     <small class="hint" id="qrCode"></small>
+  </div>
+  <div class="card">
+    <b>Os meus eventos</b>
+    <small class="hint" style="margin-top:2px">Aqui voltas a descarregar o cartão de qualquer evento.</small>
+    <div id="evList"></div>
+    <div class="msg" id="evMsg"></div>
   </div>
 </section>
 </main>
@@ -129,20 +141,23 @@ var SUPABASE_ANON_KEY="sb_publishable_Nm2_mXpKYR9zASGtCCrvXQ_zY0oP9Pj";
 function $(id){return document.getElementById(id);}
 function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
 var club=null,sb=null;
-var mode='login',pending=null,busy=false;
+var mode='login',pending=null,busy=false,recovering=/type=recovery/.test(location.hash);
 function lMsg(t,good){var m=$('lMsg');m.className=t?('msg '+(good?'ok':'err')):'msg';m.textContent=t||'';}
 function view(v){$('vLogin').classList.toggle('hide',v!=='login');$('vGen').classList.toggle('hide',v!=='gen');
   $('acct').innerHTML=v==='gen'?'<button class="alt sm" id="outBtn">Sair</button>':'';
   if(v==='gen')$('outBtn').onclick=function(){club=null;sb.auth.signOut();};}
 function ok(){return typeof supabase!=='undefined'&&SUPABASE_URL.indexOf('COLOCA')<0&&SUPABASE_ANON_KEY.indexOf('COLOCA')<0;}
-function setMode(m){mode=m;var sg=m==='signup';
-  $('tL').classList.toggle('on',!sg);$('tS').classList.toggle('on',sg);
-  $('sExtra').classList.toggle('hide',!sg);$('sPass2').classList.toggle('hide',!sg);
-  $('lBtn').textContent=sg?'Criar conta do clube':'Entrar';
-  $('lPass').setAttribute('autocomplete',sg?'new-password':'current-password');lMsg('');}
+function setMode(m){mode=m;var sg=m==='signup',rec=m==='recover';
+  $('tL').classList.toggle('on',m==='login');$('tS').classList.toggle('on',sg);
+  $('lTabs').classList.toggle('hide',rec);$('eWrap').classList.toggle('hide',rec);
+  $('sExtra').classList.toggle('hide',!sg);$('sPass2').classList.toggle('hide',m==='login');
+  $('fRow').classList.toggle('hide',m!=='login');
+  $('lBtn').textContent=rec?'Guardar nova password':(sg?'Criar conta do clube':'Entrar');
+  $('lPass').setAttribute('autocomplete',m==='login'?'current-password':'new-password');lMsg('');}
 $('tL').onclick=function(){setMode('login');};$('tS').onclick=function(){setMode('signup');};
 function errPt(e){var c=String(e&&e.code||''),m=String(e&&e.message||'').toLowerCase();
   if(c==='conta_existente')return 'Já existe uma conta com este email e a password é diferente. Usa o separador “Entrar” ou outro email.';
+  if(m.indexOf('session')>=0)return 'O link expirou. Volta a pedir “Esqueci-me da password”.';
   if(c==='nome')return 'Já existe um clube com este nome. Escolhe outro.';
   if(m.indexOf('invalid login')>=0)return 'Email ou password incorretos.';
   if(c==='user_already_exists'||m.indexOf('already registered')>=0)return 'Já existe uma conta com este email. Entra com a password dessa conta.';
@@ -150,12 +165,13 @@ function errPt(e){var c=String(e&&e.code||''),m=String(e&&e.message||'').toLower
   if(m.indexOf('rate limit')>=0)return 'Demasiadas tentativas. Espera um pouco.';
   if(m.indexOf('failed to fetch')>=0||m.indexOf('network')>=0)return 'Sem ligação à internet.';
   return 'Não foi possível concluir. Tenta de novo.';}
-function ready(){$('cn').textContent=club.nome+' · '+club.cidade;$('who').textContent=club.nome;view('gen');lMsg('');}
+function hoje(){var d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
+function ready(){listEv();if(!$('cIni').value)$('cIni').value=hoje();if(!$('cFim').value)$('cFim').value=hoje();$('cn').textContent=club.nome+' · '+club.cidade;$('who').textContent=club.nome;view('gen');lMsg('');}
 function register(uid,n,c){
   return sb.from('clubes').insert({user_id:uid,nome:n,cidade:c}).then(function(r){
     pending=null;
     if(r.error){sb.auth.signOut();view('login');lMsg(r.error.code==='23505'?errPt({code:'nome'}):'Não foi possível registar o clube.');return;}
-    club={nome:n,cidade:c};ready();
+    club={nome:n,cidade:c,uid:uid};ready();
   });
 }
 function run(session){
@@ -163,7 +179,7 @@ function run(session){
   var u=session.user;
   return sb.from('clubes').select('nome,cidade').eq('user_id',u.id).maybeSingle().then(function(r){
     if(r.error){sb.auth.signOut();view('login');var em=String(r.error.message||'');lMsg(/fetch|network/i.test(em)?'Sem ligação. Tenta de novo.':'Erro do Supabase: '+em+' (confirma que correste o supabase-setup.sql)');return;}
-    if(r.data){club=r.data;ready();return;}
+    if(r.data){club=r.data;club.uid=u.id;ready();return;}
     var md=u.user_metadata||{},n=pending?pending.n:md.clube_nome,c=pending?pending.c:md.clube_cidade;
     if(n&&c)return register(u.id,n,c);
     sb.auth.signOut();view('login');lMsg('Esta conta ainda não é de um clube. Usa “Criar conta do clube”.');
@@ -173,12 +189,35 @@ function enter(session){if(busy)return;busy=true;run(session).then(function(){bu
 if(!ok()){view('login');$('lSetup').style.display='block';}
 else{
   sb=supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY,{auth:{persistSession:true,autoRefreshToken:true}});
-  sb.auth.onAuthStateChange(function(ev,session){setTimeout(function(){if(ev==='TOKEN_REFRESHED'&&club)return;enter(session);},0);});
+  sb.auth.onAuthStateChange(function(ev,session){setTimeout(function(){
+    if(ev==='PASSWORD_RECOVERY'||recovering){recovering=true;view('login');setMode('recover');return;}
+    if(ev==='TOKEN_REFRESHED'&&club)return;
+    enter(session);},0);});
+  if(/otp_expired/.test(location.hash))lMsg('O link expirou. Volta a pedir “Esqueci-me da password”.');
+  $('lForgot').onclick=function(){
+    var em=$('lEmail').value.trim();
+    if(!/^\S+@\S+\.\S+$/.test(em))return lMsg('Escreve o teu email em cima e volta a tocar aqui.');
+    sb.auth.resetPasswordForEmail(em,{redirectTo:location.origin+location.pathname}).then(function(r){
+      if(r.error)lMsg(errPt(r.error));else lMsg('Enviámos um email para repor a password (vê também o spam).',true);
+    },function(e){lMsg(errPt(e));});
+  };
 }
 function clean(x){return x.replace(/\|/g,' ').replace(/\s+/g,' ').trim();}
 $('lf').onsubmit=function(ev){
   ev.preventDefault();if(!sb)return;
   var em=$('lEmail').value.trim(),pw=$('lPass').value;
+  if(mode==='recover'){
+    if(pw.length<6)return lMsg('A password tem de ter pelo menos 6 caracteres.');
+    if(pw!==$('lPass2').value)return lMsg('As passwords não coincidem.');
+    $('lBtn').disabled=true;lMsg('');
+    return sb.auth.updateUser({password:pw}).then(function(r){
+      $('lBtn').disabled=false;$('lPass').value='';$('lPass2').value='';
+      if(r.error)return lMsg(errPt(r.error));
+      recovering=false;try{history.replaceState(null,'',location.pathname);}catch(e){}
+      setMode('login');
+      return sb.auth.getSession().then(function(x){enter(x.data&&x.data.session);});
+    },function(e){$('lBtn').disabled=false;lMsg(errPt(e));});
+  }
   if(!/^\S+@\S+\.\S+$/.test(em))return lMsg('Email inválido.');
   if(pw.length<6)return lMsg('A password tem de ter pelo menos 6 caracteres.');
   var fim=function(){$('lBtn').disabled=false;$('lPass').value='';$('lPass2').value='';};
@@ -243,22 +282,69 @@ function draw(){
   g.fillStyle='#111';fit(g,cur.c,W-80,30,'600');g.fillText(cur.c,W/2,636);
   if(cur.e){g.fillStyle='#555';fit(g,cur.e,W-80,24,'400');g.fillText(cur.e,W/2,675);}
 }
+function stEv(a,b){var h=hoje();return h<a?'ainda não começou':(h>b?'terminou':'a decorrer');}
+function evMsg(t){var m=$('evMsg');m.className=t?'msg err':'msg';m.textContent=t||'';}
+function listEv(){
+  if(!club||!sb)return;
+  sb.from('eventos').select('id,nome,data_inicio,data_fim').order('criado',{ascending:false}).limit(50).then(function(r){
+    var el=$('evList');
+    if(r.error){el.innerHTML='<small class="hint">Não foi possível carregar os eventos.</small>';return;}
+    if(!r.data.length){el.innerHTML='<small class="hint">Ainda não criaste nenhum evento.</small>';return;}
+    el.innerHTML=r.data.map(function(e){
+      return '<div style="border-top:1px solid var(--line);padding:10px 0;margin-top:10px"><b>'+esc(e.nome)+'</b><div class="sub">'+fd(e.data_inicio)+(e.data_inicio===e.data_fim?'':' a '+fd(e.data_fim))+' · '+stEv(e.data_inicio,e.data_fim)+'</div><div class="row"><button class="alt sm" data-id="'+e.id+'" data-k="png">Cartão (PNG)</button><button class="alt sm" data-id="'+e.id+'" data-k="pdf">Cartão (PDF)</button></div></div>';
+    }).join('');
+  },function(){$('evList').innerHTML='<small class="hint">Sem ligação.</small>';});
+}
+$('evList').onclick=function(ev){
+  var b=ev.target.closest('button');if(!b)return;evMsg('');
+  sb.from('eventos').select('cartao').eq('id',b.dataset.id).single().then(function(r){
+    if(r.error||!r.data||!r.data.cartao){evMsg('O cartão deste evento não está guardado. Gera o QR outra vez.');return;}
+    var im=new Image();
+    im.onload=function(){
+      var c=document.createElement('canvas');c.width=im.width;c.height=im.height;
+      var g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.drawImage(im,0,0);
+      var nm='qr-'+b.dataset.id;
+      if(b.dataset.k==='pdf')saveBlob(pdfFrom(c),nm+'.pdf');else c.toBlob(function(bl){saveBlob(bl,nm+'.png');},'image/png');
+    };
+    im.onerror=function(){evMsg('Não foi possível abrir o cartão.');};
+    im.src=r.data.cartao;
+  },function(){evMsg('Sem ligação. Tenta de novo.');});
+};
+function saveCard(id){
+  var cv=$('qrCanvas'),d=cv.toDataURL('image/png');
+  if(d.length>550000)d=cv.toDataURL('image/jpeg',0.9);
+  if(d.length>590000)return;
+  sb.from('eventos').update({cartao:d}).eq('id',id).then(function(){listEv();},function(){});
+}
+var lastEvt=null;
+function fd(iso){var a=iso.split('-');return a[2]+'/'+a[1]+'/'+a[0];}
 $('genBtn').onclick=function(){
   if(!club)return;
-  function clean(s){return s.replace(/\|/g,' ').trim();}
-  var n=clean(club.nome),c=clean(club.cidade),e=clean($('cEv').value);
-  var id=(n+'-'+c).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
-  var code='CMK1|'+id+'|'+n+'|'+c;
-  if(e||logoImg)code+='|'+e;
-  if(logoImg)code+='|L';
-  try{
-    qrcode.stringToBytes=function(t){var u=unescape(encodeURIComponent(t)),b=[];for(var i=0;i<u.length;i++)b.push(u.charCodeAt(i));return b;};
-    var q=qrcode(0,'H');q.addData(code,'Byte');q.make();
-    cur={q:q,n:n,c:c,e:e,id:id};
-    draw();
-    $('qrBox').classList.remove('hide');$('dlBtn').classList.remove('hide');$('pdfBtn').classList.remove('hide');
-    $('qrCode').textContent='Código: '+code;
-  }catch(err){$('qrCode').textContent='Texto demasiado longo para o QR.';}
+  function clean(x){return x.replace(/\|/g,' ').replace(/\s+/g,' ').trim();}
+  var n=clean(club.nome),c=clean(club.cidade),e=clean($('cEv').value),d1=$('cIni').value,d2=$('cFim').value,info=$('qrCode');
+  if(e.length<2){info.textContent='Escreve o nome do evento.';return;}
+  if(!d1||!d2){info.textContent='Escolhe o primeiro e o último dia.';return;}
+  if(d2<d1){info.textContent='O último dia não pode ser antes do primeiro.';return;}
+  if((new Date(d2)-new Date(d1))/864e5>14){info.textContent='O evento pode durar no máximo 15 dias.';return;}
+  function build(id){
+    var code='CMK2|'+id+(logoImg?'|L':'');
+    try{
+      qrcode.stringToBytes=function(t){var u=unescape(encodeURIComponent(t)),b=[];for(var i=0;i<u.length;i++)b.push(u.charCodeAt(i));return b;};
+      var q=qrcode(0,'H');q.addData(code,'Byte');q.make();
+      cur={q:q,n:n,c:c,e:e+' · '+fd(d1)+(d1===d2?'':' a '+fd(d2)),id:id};
+      draw();
+      $('qrBox').classList.remove('hide');$('dlBtn').classList.remove('hide');$('pdfBtn').classList.remove('hide');
+      info.textContent='Evento registado. Código: '+code;saveCard(id);
+    }catch(err){info.textContent='Não foi possível gerar o QR.';}
+  }
+  var key=[e,d1,d2].join('|');
+  if(lastEvt&&lastEvt.key===key)return build(lastEvt.id);
+  $('genBtn').disabled=true;info.textContent='A registar o evento…';
+  sb.from('eventos').insert({club_user_id:club.uid,nome:e,data_inicio:d1,data_fim:d2}).select('id').single().then(function(r){
+    $('genBtn').disabled=false;
+    if(r.error||!r.data){info.textContent='Não foi possível registar o evento: '+(r.error&&r.error.message||'erro');return;}
+    lastEvt={key:key,id:r.data.id};build(r.data.id);
+  },function(){$('genBtn').disabled=false;info.textContent='Sem ligação. Tenta de novo.';});
 };
 function shareBlob(blob,name){
   try{

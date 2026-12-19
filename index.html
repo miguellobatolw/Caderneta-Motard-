@@ -4,6 +4,12 @@
 <meta charset="utf-8">
 <title>Caderneta Motard</title>
 <meta name="claude:search" content="Caderneta digital para motards: lê o QR code de cada clube com a câmara e carimba automaticamente a caderneta. Inclui gerador de QR para os clubes e passaporte de carimbos. Lê QR por câmara, foto ou PDF. Semelhante a um passaporte de viagens ou caderneta de peregrino.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Caderneta">
 <meta name="theme-color" content="#f4f1ea">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <style>
@@ -77,6 +83,11 @@ button.sm{padding:6px 10px;font-size:12px;border-radius:8px}
 .or{display:flex;align-items:center;gap:10px;color:var(--mute);font-size:12px;margin:14px 0 2px}
 .or:before,.or:after{content:"";flex:1;height:1px;background:var(--line)}
 button.link{background:transparent;color:var(--mute);padding:6px 0;text-decoration:underline;font-weight:500;font-size:13px}
+.pager{display:flex;align-items:center;justify-content:center;gap:14px;margin-top:12px}
+.pager button{padding:8px 18px;font-size:18px;line-height:1}
+.pager button:disabled{opacity:.35;cursor:default}
+.pager span{color:var(--mute);font-size:14px;min-width:120px;text-align:center}
+#grid{touch-action:pan-y}
 </style>
 </head>
 <body>
@@ -90,6 +101,11 @@ button.link{background:transparent;color:var(--mute);padding:6px 0;text-decorati
 <main>
 
 <section id="v-cad">
+  <div class="card hide" id="instCard">
+    <b>Instalar no ecrã inicial</b>
+    <small class="hint" id="instTxt" style="margin-top:2px">Abre a caderneta como uma app, em ecrã inteiro e com ícone próprio.</small>
+    <div class="row"><button id="instBtn">Instalar</button><button class="alt" id="instNo">Agora não</button></div>
+  </div>
   <div class="card">
     <label for="nome">O meu nome / alcunha</label>
     <input id="nome" placeholder="Ex.: Miguel “Estradeiro”" maxlength="40">
@@ -101,6 +117,7 @@ button.link{background:transparent;color:var(--mute);padding:6px 0;text-decorati
   </div>
   <div class="card">
     <div class="grid" id="grid"></div>
+    <div class="pager"><button class="alt" id="pgPrev" aria-label="Página anterior">‹</button><span id="pgInfo"></span><button class="alt" id="pgNext" aria-label="Página seguinte">›</button></div>
     <div class="row"><button class="alt" id="clear">Limpar caderneta</button></div>
     <div class="row"><button class="alt" id="bkExp">Guardar cópia</button><button class="alt" id="bkImpBtn">Restaurar cópia</button></div>
     <input type="file" id="bkImp" accept=".json,application/json" class="hide">
@@ -125,7 +142,7 @@ button.link{background:transparent;color:var(--mute);padding:6px 0;text-decorati
     <label for="file">Carregar foto ou PDF do QR</label>
     <input type="file" id="file" accept="image/*,application/pdf,.pdf">
     <label for="manual">Ou colar o código</label>
-    <input id="manual" placeholder="CMK1|clube|Nome|Cidade|Evento">
+    <input id="manual" placeholder="CMK2|código do evento">
     <div class="row"><button id="manualBtn">Validar código</button></div>
     <div class="msg" id="scanMsg2"></div>
   </div>
@@ -198,7 +215,7 @@ var SUPABASE_ANON_KEY="sb_publishable_Nm2_mXpKYR9zASGtCCrvXQ_zY0oP9Pj";
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script>
 (function(){
-var APP_VERSION='v12';
+var APP_VERSION='v15';
 var GUEST_KEY='caderneta-motard-v1',KEY=GUEST_KEY;
 function loadSt(key){
   var o={nome:'',stamps:[]};
@@ -227,7 +244,7 @@ function show(v){
 document.querySelectorAll('nav button').forEach(function(b){b.onclick=function(){show(b.dataset.v);};});
 
 /* Caderneta */
-var lastId=null;
+var lastId=null,pg=null;
 function render(){
   $('nome').value=st.nome||'';
   $('who').textContent=st.nome?('Caderneta de '+st.nome):'Passaporte digital dos clubes';
@@ -236,9 +253,13 @@ function render(){
   $('sN').textContent=st.stamps.length;
   $('sC').textContent=Object.keys(clubs).length;
   $('sK').textContent=Object.keys(cities).length;
+  var PER=9,nPg=Math.max(10,Math.ceil(st.stamps.length/PER));
+  if(pg===null)pg=Math.floor(Math.max(0,st.stamps.length-1)/PER);
+  pg=Math.max(0,Math.min(nPg-1,pg));
   var h='',lgs={};
   Object.keys(st.logos||{}).forEach(function(k){if(okLogo(st.logos[k]))lgs[k]=st.logos[k];});
   st.stamps.forEach(function(s,i){
+    if(i<pg*PER||i>=pg*PER+PER)return;
     var rot0=((i*7)%13)-6;
     if(lgs[s.id]){
       var lab=esc(s.nome+' · '+s.cid+(s.ev?' · '+s.ev:''));
@@ -249,34 +270,54 @@ function render(){
     var rot=((i*7)%13)-6;
     h+='<div class="stamp'+(s.uid===lastId?' new':'')+'" style="--r:'+rot+'deg"><b>'+esc(ini)+'</b><i>'+esc(s.nome)+'</i><i>'+esc(s.cid)+'</i><u>'+fmt(s.data)+(s.ev?' · '+esc(s.ev):'')+'</u></div>';
   });
-  var total=Math.max(9,Math.ceil((st.stamps.length+1)/3)*3);
-  for(var j=st.stamps.length;j<total;j++)h+='<div class="slot">'+(j+1)+'</div>';
+  for(var j=Math.max(st.stamps.length,pg*PER);j<pg*PER+PER;j++)h+='<div class="slot">'+(j+1)+'</div>';
+  $('pgInfo').textContent='Página '+(pg+1)+' de '+nPg;
+  $('pgPrev').disabled=pg<=0;$('pgNext').disabled=pg>=nPg-1;
   $('grid').innerHTML=h;
 }
 $('nome').oninput=function(){st.nome=this.value.trim();save();$('who').textContent=st.nome?('Caderneta de '+st.nome):'Passaporte digital dos clubes';};
+function goPg(d){pg=(pg===null?0:pg)+d;render();}
+$('pgPrev').onclick=function(){goPg(-1);};$('pgNext').onclick=function(){goPg(1);};
+var tx=null;
+$('grid').addEventListener('touchstart',function(e){tx=e.touches[0].clientX;},{passive:true});
+$('grid').addEventListener('touchend',function(e){if(tx===null)return;var dx=e.changedTouches[0].clientX-tx;tx=null;if(Math.abs(dx)>60)goPg(dx<0?1:-1);},{passive:true});
 $('clear').onclick=function(){$('clearMsg').style.display='block';};
 $('clearNo').onclick=function(){$('clearMsg').style.display='none';};
-$('clearYes').onclick=function(){st.stamps=[];st.logos={};save();$('clearMsg').style.display='none';render();};
+$('clearYes').onclick=function(){st.stamps=[];st.logos={};pg=0;save();$('clearMsg').style.display='none';render();};
 
 /* Leitura de código */
 function msg(t,ok){['scanMsg','scanMsg2'].forEach(function(id){var m=$(id);m.className='msg '+(ok?'ok':'err');m.textContent=t;});}
 function onDecoded(t){$('manual').value=String(t).trim();var lg=lastLogo;lastLogo=null;handle(t,lg);}
-function handle(text,logo){
-  var p=String(text||'').trim().split('|');
-  if(p[0]!=='CMK1'||p.length<4||!p[1]||!p[2]){msg('Este QR não é de um clube da caderneta.',false);return false;}
-  var s={id:p[1],nome:p[2],cid:p[3],ev:p[4]||'',data:today()};
+function addStamp(s,lg){
   s.uid=s.id+'|'+s.data+'|'+s.ev;
-  var lg=(p[5]==='L'&&okLogo(logo))?logo:null;
   if(lg)st.logos[s.id]=lg;
   if(st.stamps.some(function(x){return x.uid===s.uid;})){
     if(lg){save();render();msg('Logotipo de '+s.nome+' atualizado.',true);}
-    else msg('Já tens o carimbo de '+s.nome+' para hoje.',false);
-    return true;
+    else msg('Já tens o carimbo de '+s.nome+' para este evento hoje.',false);
+    return;
   }
-  st.stamps.push(s);save();lastId=s.uid;render();
+  st.stamps.push(s);pg=Math.floor((st.stamps.length-1)/9);save();lastId=s.uid;render();
   msg('Carimbo adicionado: '+s.nome+' ('+s.cid+')',true);
   if(navigator.vibrate)try{navigator.vibrate(120);}catch(e){}
+}
+function validar(tok,logo){
+  if(!sb){msg('Não foi possível validar o QR: a ligação ao servidor não está configurada.',false);return false;}
+  msg('A validar o QR…',true);
+  sb.rpc('ler_evento',{t:tok}).then(function(r){
+    if(r.error)throw r.error;
+    var d=Array.isArray(r.data)?r.data[0]:r.data;
+    if(!d){msg('QR não reconhecido.',false);return;}
+    if(d.estado==='antes'){msg('Este evento ainda não começou (começa a '+fmt(d.inicio)+').',false);return;}
+    if(d.estado==='depois'){msg('Este evento já terminou ('+fmt(d.fim)+').',false);return;}
+    addStamp({id:d.clube,nome:d.nome,cid:d.cidade,ev:d.evento||'',data:today()},okLogo(logo)?logo:null);
+  }).catch(function(){msg('Não foi possível validar o QR. Verifica a internet e tenta de novo.',false);});
   return true;
+}
+function handle(text,logo){
+  var p=String(text||'').trim().split('|');
+  if(p[0]==='CMK2'&&p[1])return validar(p[1],p[2]==='L'?logo:null);
+  if(p[0]==='CMK1'){msg('Este QR é de uma versão antiga. Pede ao clube um QR novo.',false);return false;}
+  msg('Este QR não é de um clube da caderneta.',false);return false;
 }
 
 /* Câmara */
@@ -579,7 +620,7 @@ function isGuest(){try{return localStorage.getItem('caderneta-guest')==='1';}cat
 function setGuest(on){try{if(on)localStorage.setItem('caderneta-guest','1');else localStorage.removeItem('caderneta-guest');}catch(e){}}
 function redirectUrl(){return location.origin+location.pathname;}
 function unwrap(p){return p.then(function(r){if(r.error)throw r.error;return r.data;});}
-function refreshAll(){aplicarTema(st.cor,st.fundo);renderTema();render();}
+function refreshAll(){pg=null;aplicarTema(st.cor,st.fundo);renderTema();render();}
 function showApp(){$('auth').classList.add('hide');renderAcct();}
 function showAuth(){
   $('auth').classList.remove('hide');$('authLoad').classList.add('hide');$('authBox').classList.remove('hide');
@@ -761,6 +802,22 @@ function boot(){
   });
 }
 boot();
+
+/* Instalar como app (ecrã inicial) */
+var inst=null;
+function standalone(){return (window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true;}
+function instNo(){try{return localStorage.getItem('caderneta-inst-no')==='1';}catch(e){return false;}}
+function instShow(){if(!standalone()&&!instNo())$('instCard').classList.remove('hide');}
+window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();inst=e;instShow();});
+window.addEventListener('appinstalled',function(){inst=null;$('instCard').classList.add('hide');});
+$('instBtn').onclick=function(){if(!inst)return;inst.prompt();inst.userChoice.then(function(){inst=null;$('instCard').classList.add('hide');});};
+$('instNo').onclick=function(){try{localStorage.setItem('caderneta-inst-no','1');}catch(e){}$('instCard').classList.add('hide');};
+if(/iphone|ipad|ipod/i.test(navigator.userAgent)&&!standalone()&&!instNo()){
+  $('instBtn').classList.add('hide');
+  $('instTxt').textContent='No iPhone: toca em Partilhar (o quadrado com a seta) e depois em “Adicionar ao ecrã principal”.';
+  instShow();
+}
+if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol))navigator.serviceWorker.register('sw.js').catch(function(){});
 
 })();
 </script>
