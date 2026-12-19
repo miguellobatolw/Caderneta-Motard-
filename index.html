@@ -268,7 +268,7 @@ var SUPABASE_ANON_KEY="sb_publishable_Nm2_mXpKYR9zASGtCCrvXQ_zY0oP9Pj";
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script>
 (function(){
-var APP_VERSION='v21';
+var APP_VERSION='v22';
 var GUEST_KEY='caderneta-motard-v1',KEY=GUEST_KEY;
 function loadSt(key){
   var o={nome:'',stamps:[]};
@@ -715,7 +715,7 @@ function setGuest(on){try{if(on)localStorage.setItem('caderneta-guest','1');else
 function redirectUrl(){return location.origin+location.pathname;}
 function unwrap(p){return p.then(function(r){if(r.error)throw r.error;return r.data;});}
 function refreshAll(){pg=null;aplicarTema(st.cor,st.fundo);renderTema();render();renderEv();}
-function showApp(){$('auth').classList.add('hide');renderAcct();}
+function showApp(){$('auth').classList.add('hide');renderAcct();registarUso();}
 function showAuth(){
   $('auth').classList.remove('hide');$('authLoad').classList.add('hide');$('authBox').classList.remove('hide');
   $('aSetup').style.display=cfgOK()?'none':'block';
@@ -896,6 +896,17 @@ function boot(){
     },0);
   });
 }
+/* Registo de uso (versão, instalada ou browser): no máximo 1x por hora por conta */
+function plat(){var u=navigator.userAgent;return /android/i.test(u)?'Android':/iphone|ipad|ipod/i.test(u)?'iOS':'Outro';}
+function registarUso(force,instOn){
+  if(!sb||!cloud.uid)return;
+  var ins=(instOn||standalone())?1:0,k='caderneta-uso-'+cloud.uid,last=0,prev='',sig=APP_VERSION+':'+ins;
+  try{var o=(localStorage.getItem(k)||'').split('|');last=+o[0]||0;prev=o[1]||'';}catch(e){}
+  if(!force&&Date.now()-last<36e5&&prev===sig)return;
+  sb.rpc('registar_uso',{v:APP_VERSION,inst:!!ins,plat:plat()}).then(function(r){
+    if(!r.error)try{localStorage.setItem(k,Date.now()+'|'+sig);}catch(e){}
+  },function(){});
+}
 /* Próximos eventos com contagem decrescente */
 var EVKEY='caderneta-eventos',evs=[],evAt=0;
 function loadEvCache(){
@@ -1064,7 +1075,7 @@ function renderAch(){
 loadEvCache();
 boot();
 renderEv();loadEv(true);
-document.addEventListener('visibilitychange',function(){if(!document.hidden){renderEv();loadEv();}});
+document.addEventListener('visibilitychange',function(){if(!document.hidden){renderEv();loadEv();registarUso();}});
 
 /* Instalar como app (ecrã inicial) */
 var inst=null;
@@ -1072,7 +1083,7 @@ function standalone(){return (window.matchMedia&&matchMedia('(display-mode: stan
 function instNo(){try{return localStorage.getItem('caderneta-inst-no')==='1';}catch(e){return false;}}
 function instShow(){if(!standalone()&&!instNo())$('instCard').classList.remove('hide');}
 window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();inst=e;instShow();});
-window.addEventListener('appinstalled',function(){inst=null;$('instCard').classList.add('hide');});
+window.addEventListener('appinstalled',function(){inst=null;$('instCard').classList.add('hide');registarUso(true,true);});
 $('instBtn').onclick=function(){if(!inst)return;inst.prompt();inst.userChoice.then(function(){inst=null;$('instCard').classList.add('hide');});};
 $('instNo').onclick=function(){try{localStorage.setItem('caderneta-inst-no','1');}catch(e){}$('instCard').classList.add('hide');};
 if(/iphone|ipad|ipod/i.test(navigator.userAgent)&&!standalone()&&!instNo()){

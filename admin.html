@@ -90,6 +90,11 @@ button.link{background:transparent;color:var(--mute);padding:6px 0;text-decorati
 .dlg .box{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:20px;padding:22px 20px;width:100%;max-width:360px}
 .dlg .row{margin-top:14px;justify-content:flex-end}
 .ok-t{color:var(--acc);font-weight:600}
+#tabs button{font-size:13px;padding:10px 2px}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 2px}
+.chips button.on{background:var(--acc);color:var(--on-acc,#fff);border-color:var(--acc)}
+.evcd{font-weight:700;color:var(--acc);white-space:nowrap;text-align:right}
+.evcd small{font-weight:400;display:block;color:var(--mute)}
 </style>
 </head>
 <body>
@@ -110,8 +115,9 @@ button.link{background:transparent;color:var(--mute);padding:6px 0;text-decorati
 </section>
 <section id="vApp" class="hide">
   <div class="card">
-    <div class="tabs" id="tabs"><button data-t="res" class="on">Resumo</button><button data-t="clu">Clubes</button><button data-t="eve">Eventos</button><button data-t="mot">Motards</button></div>
+    <div class="tabs" id="tabs"><button data-t="res" class="on">Resumo</button><button data-t="clu">Clubes</button><button data-t="eve">Eventos</button><button data-t="mot">Motards</button><button data-t="uso">Utilizadores</button></div>
     <input id="q" class="hide" placeholder="Pesquisar…" autocomplete="off">
+    <div class="chips hide" id="chips"></div>
     <div id="box"></div>
     <div class="msg" id="msg"></div>
   </div>
@@ -128,7 +134,7 @@ function $(id){return document.getElementById(id);}
 function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
 function fd(i){var a=String(i).split('-');return a[2]+'/'+a[1]+'/'+a[0];}
 function nz(t){return String(t||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');}
-var sb=null,tab='res',data={clu:[],eve:[],mot:[]};
+var sb=null,tab='res',data={clu:[],eve:[],mot:[],uso:[]};
 function lMsg(t){var m=$('lMsg');m.className=t?'msg err':'msg';m.textContent=t||'';}
 function msg(t,good){var m=$('msg');m.className=t?('msg '+(good?'ok':'err')):'msg';m.textContent=t||'';}
 function view(v){$('vLogin').classList.toggle('hide',v!=='login');$('vApp').classList.toggle('hide',v!=='app');
@@ -171,14 +177,14 @@ $('lf').onsubmit=function(ev){
 function setTab(t){
   tab=t;msg('');
   Array.prototype.forEach.call($('tabs').children,function(b){b.classList.toggle('on',b.dataset.t===t);});
-  $('q').classList.toggle('hide',t==='res');$('q').value='';
+  $('q').classList.toggle('hide',t==='res');$('q').value='';$('chips').classList.toggle('hide',t!=='uso');fu='todos';
   load();
 }
 $('tabs').onclick=function(e){var b=e.target.closest('button');if(b)setTab(b.dataset.t);};
 $('q').oninput=draw;
 function load(){
   $('box').innerHTML='<small class="hint">A carregar…</small>';
-  var fn={res:'admin_resumo',clu:'admin_clubes',eve:'admin_eventos',mot:'admin_motards'}[tab],t=tab;
+  var fn={res:'admin_resumo',clu:'admin_clubes',eve:'admin_eventos',mot:'admin_motards',uso:'admin_utilizadores'}[tab],t=tab;
   sb.rpc(fn).then(function(r){
     if(r.error)throw r.error;
     if(t!==tab)return;
@@ -192,6 +198,7 @@ function resumo(d){
    +'<div class="stats" style="margin:8px 0">'+T.slice(3).map(function(x){return '<div class="stat"><b>'+esc(d[x[0]])+'</b><small>'+x[1]+'</small></div>';}).join('')+'</div>';
 }
 function draw(){
+  if(tab==='uso')return drawUso();
   var q=nz($('q').value),h='';
   if(tab==='clu'){
     var a=data.clu.filter(function(c){return !q||nz(c.nome+' '+c.cidade+' '+c.email).indexOf(q)>=0;});
@@ -204,6 +211,51 @@ function draw(){
     h=m.map(function(x){return '<div class="evi"><div class="rkn"><b>'+esc(x.nome)+'</b><small>'+(x.clube?esc(x.clube)+' · ':'')+esc(x.email||'sem email')+' · '+x.clubes+' clube(s) · '+(x.ranking?'<span class="ok-t">no ranking</span>':'fora do ranking')+'</small></div><div class="evcd">'+x.carimbos+'<small>carimbos</small></div></div>';}).join('');
   }
   $('box').innerHTML=h||'<small class="hint">Sem resultados.</small>';
+}
+/* utilizadores: versão, instalação, atividade */
+var fu='todos';
+function vn(s){var m=/^v?(\d+)/.exec(s||'');return m?+m[1]:0;}
+function ago(t){if(!t)return 'nunca';var m=Math.round((Date.now()-new Date(t).getTime())/6e4);if(m<2)return 'agora';if(m<60)return 'há '+m+' min';var h=Math.round(m/60);if(h<24)return 'há '+h+' h';var d=Math.round(h/24);return d===1?'ontem':'há '+d+' dias';}
+function usoMax(){var mx=0;data.uso.forEach(function(x){var n=vn(x.versao);if(n>mx)mx=n;});return mx;}
+function usoOk(x,k,mx){
+  if(k==='inst')return !!x.instalada;
+  if(k==='nav')return !!x.versao&&!x.instalada;
+  if(k==='old')return !!x.versao&&vn(x.versao)<mx;
+  if(k==='sem')return !x.versao;
+  return true;
+}
+function drawUso(){
+  var all=data.uso,mx=usoMax(),q=nz($('q').value),sem7=Date.now()-7*864e5;
+  var F=[['todos','Todos'],['inst','Instalada'],['nav','Só no browser'],['old','Desatualizada'],['sem','Sem registo']];
+  $('chips').innerHTML=F.map(function(f){var n=all.filter(function(x){return usoOk(x,f[0],mx);}).length;return '<button class="alt sm'+(fu===f[0]?' on':'')+'" data-f="'+f[0]+'">'+f[1]+' ('+n+')</button>';}).join('')+'<button class="alt sm" id="csv">⬇ CSV</button>';
+  var reg=all.filter(function(x){return x.versao;}),vs={};
+  reg.forEach(function(x){vs[x.versao]=(vs[x.versao]||0)+1;});
+  var vl=Object.keys(vs).sort(function(a,b){return vn(b)-vn(a);}).map(function(v){return esc(v)+' ×'+vs[v]+(vn(v)===mx?' (atual)':'');}).join(' · ');
+  var h='<div class="stats" style="margin:8px 0"><div class="stat"><b>'+all.length+'</b><small>contas</small></div><div class="stat"><b>'+all.filter(function(x){return x.instalada;}).length+'</b><small>com a app instalada</small></div><div class="stat"><b>'+reg.filter(function(x){return new Date(x.ultima).getTime()>sem7;}).length+'</b><small>ativas 7 dias</small></div></div>'
+   +'<div class="sub">Versões em uso: '+(vl||'ainda sem registo')+'</div>';
+  var a=all.filter(function(x){return usoOk(x,fu,mx)&&(!q||nz((x.email||'')+' '+(x.nome||'')).indexOf(q)>=0);});
+  h+=a.map(function(x){
+    var old=x.versao&&vn(x.versao)<mx;
+    var ver=x.versao?esc(x.versao)+(old?' <span class="ok-t">⚠ desatualizada</span>':''):'<span class="ok-t">sem registo</span>';
+    var modo=x.versao?(x.instalada?'instalada':'só browser'):'';
+    return '<div class="evi"><div class="rkn"><b>'+esc(x.nome||x.email||'—')+'</b><small>'+esc(x.email||'sem email')+'</small><small>'+esc(x.tipo||'')+' · '+ver+(x.plataforma?' · '+esc(x.plataforma):'')+(modo?' · '+modo:'')+' · '+ago(x.ultima)+(x.aberturas?' · '+x.aberturas+' aberturas':'')+'</small></div><div class="evcd">'+(x.carimbos||0)+'<small>carimbos</small></div></div>';
+  }).join('')||'<small class="hint">Sem resultados.</small>';
+  $('box').innerHTML=h;
+}
+$('chips').onclick=function(e){
+  var b=e.target.closest('button');if(!b)return;
+  if(b.id==='csv')return csvUso();
+  if(b.dataset.f){fu=b.dataset.f;drawUso();}
+};
+function csvCell(v){v=v==null?'':String(v);if(/^[=+\-@\t\r]/.test(v))v="'"+v;return '"'+v.replace(/"/g,'""')+'"';}
+function csvUso(){
+  var H=['Email','Nome','Tipo','Versão','Plataforma','Instalada','Modo','Última atividade','Primeira vez','Aberturas','Carimbos','Conta criada'];
+  function dt(t){return t?new Date(t).toLocaleString('pt-PT'):'';}
+  var rows=data.uso.map(function(x){return [x.email,x.nome,x.tipo,x.versao,x.plataforma,x.versao?(x.instalada?'sim':'não'):'',x.modo,dt(x.ultima),dt(x.primeira),x.aberturas,x.carimbos,dt(x.criada)];});
+  var txt='\ufeff'+[H].concat(rows).map(function(r){return r.map(csvCell).join(';');}).join('\r\n');
+  var u=URL.createObjectURL(new Blob([txt],{type:'text/csv;charset=utf-8'})),a=document.createElement('a');
+  a.href=u;a.download='caderneta-utilizadores.csv';a.style.display='none';document.body.appendChild(a);a.click();
+  setTimeout(function(){a.remove();URL.revokeObjectURL(u);},4000);
 }
 /* ações */
 var ERR={nao:'Sem permissão.',existe:'Já existe um clube com esse nome.',invalido:'Nome ou cidade inválidos (2 a 40 e 2 a 30 caracteres).'};
