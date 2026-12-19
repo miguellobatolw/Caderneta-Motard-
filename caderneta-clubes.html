@@ -84,12 +84,19 @@ button.link{background:transparent;color:var(--mute);padding:6px 0;text-decorati
 <main>
 <section id="vLogin" class="hide">
   <div class="card">
-    <div class="sub">Acesso reservado aos clubes. A conta é criada pela organização da Caderneta Motard.</div>
+    <div class="tabs" id="lTabs"><button type="button" id="tL" class="on">Entrar</button><button type="button" id="tS">Criar conta do clube</button></div>
     <form id="lf" novalidate>
+      <div id="sExtra" class="hide">
+        <label for="sNome">Nome do clube</label>
+        <input id="sNome" maxlength="40" placeholder="Ex.: Moto Clube do Alentejo" autocomplete="organization">
+        <label for="sCid">Cidade</label>
+        <input id="sCid" maxlength="30" placeholder="Ex.: Ponte de Sor" autocomplete="address-level2">
+      </div>
       <label for="lEmail">Email do clube</label>
       <input id="lEmail" type="email" autocomplete="email" inputmode="email" autocapitalize="none" spellcheck="false">
       <label for="lPass">Password</label>
       <input id="lPass" type="password" autocomplete="current-password">
+      <div id="sPass2" class="hide"><label for="lPass2">Repetir password</label><input id="lPass2" type="password" autocomplete="new-password"></div>
       <div class="row"><button type="submit" id="lBtn" style="width:100%">Entrar</button></div>
     </form>
     <div class="msg" id="lMsg"></div>
@@ -122,34 +129,79 @@ var SUPABASE_ANON_KEY="sb_publishable_Nm2_mXpKYR9zASGtCCrvXQ_zY0oP9Pj";
 function $(id){return document.getElementById(id);}
 function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
 var club=null,sb=null;
-function lMsg(t){var m=$('lMsg');m.className=t?'msg err':'msg';m.textContent=t||'';}
+var mode='login',pending=null,busy=false;
+function lMsg(t,good){var m=$('lMsg');m.className=t?('msg '+(good?'ok':'err')):'msg';m.textContent=t||'';}
 function view(v){$('vLogin').classList.toggle('hide',v!=='login');$('vGen').classList.toggle('hide',v!=='gen');
   $('acct').innerHTML=v==='gen'?'<button class="alt sm" id="outBtn">Sair</button>':'';
-  if(v==='gen')$('outBtn').onclick=function(){sb.auth.signOut();};}
+  if(v==='gen')$('outBtn').onclick=function(){club=null;sb.auth.signOut();};}
 function ok(){return typeof supabase!=='undefined'&&SUPABASE_URL.indexOf('COLOCA')<0&&SUPABASE_ANON_KEY.indexOf('COLOCA')<0;}
-function errPt(e){var m=String(e&&e.message||'').toLowerCase();
+function setMode(m){mode=m;var sg=m==='signup';
+  $('tL').classList.toggle('on',!sg);$('tS').classList.toggle('on',sg);
+  $('sExtra').classList.toggle('hide',!sg);$('sPass2').classList.toggle('hide',!sg);
+  $('lBtn').textContent=sg?'Criar conta do clube':'Entrar';
+  $('lPass').setAttribute('autocomplete',sg?'new-password':'current-password');lMsg('');}
+$('tL').onclick=function(){setMode('login');};$('tS').onclick=function(){setMode('signup');};
+function errPt(e){var c=String(e&&e.code||''),m=String(e&&e.message||'').toLowerCase();
+  if(c==='nome')return 'Já existe um clube com este nome. Escolhe outro.';
   if(m.indexOf('invalid login')>=0)return 'Email ou password incorretos.';
+  if(c==='user_already_exists'||m.indexOf('already registered')>=0)return 'Já existe uma conta com este email. Entra com a password dessa conta.';
+  if(c==='weak_password'||m.indexOf('password should')>=0)return 'A password é fraca: usa pelo menos 6 caracteres.';
   if(m.indexOf('rate limit')>=0)return 'Demasiadas tentativas. Espera um pouco.';
   if(m.indexOf('failed to fetch')>=0||m.indexOf('network')>=0)return 'Sem ligação à internet.';
-  return 'Não foi possível entrar.';}
-function enter(session){
-  if(!session){club=null;view('login');return;}
-  sb.from('clubes').select('nome,cidade').eq('user_id',session.user.id).maybeSingle().then(function(r){
-    if(r.error||!r.data){sb.auth.signOut();view('login');lMsg(r.error?'Sem ligação. Tenta de novo.':'Esta conta não tem acesso à área dos clubes.');return;}
-    club=r.data;$('cn').textContent=club.nome+' · '+club.cidade;$('who').textContent=club.nome;view('gen');lMsg('');
+  return 'Não foi possível concluir. Tenta de novo.';}
+function ready(){$('cn').textContent=club.nome+' · '+club.cidade;$('who').textContent=club.nome;view('gen');lMsg('');}
+function register(uid,n,c){
+  return sb.from('clubes').insert({user_id:uid,nome:n,cidade:c}).then(function(r){
+    pending=null;
+    if(r.error){sb.auth.signOut();view('login');lMsg(r.error.code==='23505'?errPt({code:'nome'}):'Não foi possível registar o clube.');return;}
+    club={nome:n,cidade:c};ready();
   });
 }
+function run(session){
+  if(!session){club=null;view('login');return Promise.resolve();}
+  var u=session.user;
+  return sb.from('clubes').select('nome,cidade').eq('user_id',u.id).maybeSingle().then(function(r){
+    if(r.error){view('login');lMsg('Sem ligação. Tenta de novo.');return;}
+    if(r.data){club=r.data;ready();return;}
+    var md=u.user_metadata||{},n=pending?pending.n:md.clube_nome,c=pending?pending.c:md.clube_cidade;
+    if(n&&c)return register(u.id,n,c);
+    sb.auth.signOut();view('login');lMsg('Esta conta ainda não é de um clube. Usa “Criar conta do clube”.');
+  });
+}
+function enter(session){if(busy)return;busy=true;run(session).then(function(){busy=false;},function(){busy=false;});}
 if(!ok()){view('login');$('lSetup').style.display='block';}
 else{
   sb=supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY,{auth:{persistSession:true,autoRefreshToken:true}});
-  sb.auth.onAuthStateChange(function(ev,session){setTimeout(function(){enter(session);},0);});
+  sb.auth.onAuthStateChange(function(ev,session){setTimeout(function(){if(ev==='TOKEN_REFRESHED'&&club)return;enter(session);},0);});
 }
+function clean(x){return x.replace(/\|/g,' ').replace(/\s+/g,' ').trim();}
 $('lf').onsubmit=function(ev){
   ev.preventDefault();if(!sb)return;
   var em=$('lEmail').value.trim(),pw=$('lPass').value;
-  if(!/^\S+@\S+\.\S+$/.test(em)||!pw)return lMsg('Escreve o email e a password.');
+  if(!/^\S+@\S+\.\S+$/.test(em))return lMsg('Email inválido.');
+  if(pw.length<6)return lMsg('A password tem de ter pelo menos 6 caracteres.');
+  var fim=function(){$('lBtn').disabled=false;$('lPass').value='';$('lPass2').value='';};
+  if(mode==='login'){
+    $('lBtn').disabled=true;lMsg('');
+    return sb.auth.signInWithPassword({email:em,password:pw}).then(function(r){fim();if(r.error)lMsg(errPt(r.error));},function(e){fim();lMsg(errPt(e));});
+  }
+  var n=clean($('sNome').value),c=clean($('sCid').value);
+  if(n.length<2||c.length<2)return lMsg('Preenche o nome do clube e a cidade.');
+  if(pw!==$('lPass2').value)return lMsg('As passwords não coincidem.');
   $('lBtn').disabled=true;lMsg('');
-  sb.auth.signInWithPassword({email:em,password:pw}).then(function(r){$('lBtn').disabled=false;if(r.error)lMsg(errPt(r.error));$('lPass').value='';},function(e){$('lBtn').disabled=false;lMsg(errPt(e));});
+  sb.rpc('clube_nome_livre',{n:n}).then(function(r){
+    if(r.error)throw r.error;
+    if(!r.data)throw {code:'nome'};
+    pending={n:n,c:c};
+    return sb.auth.signUp({email:em,password:pw,options:{data:{clube_nome:n,clube_cidade:c}}});
+  }).then(function(r){
+    if(r.error)throw r.error;
+    var d=r.data;
+    if(d.user&&d.user.identities&&d.user.identities.length===0){
+      return sb.auth.signInWithPassword({email:em,password:pw}).then(function(x){if(x.error)throw x.error;});
+    }
+    if(!d.session){pending=null;setMode('login');lMsg('Conta criada! Abre o email que te enviámos, confirma o endereço e depois entra aqui.',true);}
+  }).then(fim,function(e){pending=null;fim();lMsg(errPt(e));});
 };
 
 /* Gerador de QR */
