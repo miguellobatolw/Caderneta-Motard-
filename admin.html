@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+<meta charset="utf-8">
+<title>Caderneta Motard · Administração</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#15130f">
+<style>
+:root{--bg:#f4f1ea;--card:#fffdf8;--ink:#1d1b18;--mute:#6f685d;--acc:#c8341a;--line:#ddd5c5;--stamp:#1f4e8c;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#15130f;--card:#1f1c17;--ink:#f1ece2;--mute:#a39b8b;--acc:#ff6a4a;--line:#37322a;--stamp:#6fa8ff;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#15130f;--card:#1f1c17;--ink:#f1ece2;--mute:#a39b8b;--acc:#ff6a4a;--line:#37322a;--stamp:#6fa8ff;color-scheme:dark}
+*{box-sizing:border-box}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:560px;margin-inline:auto;padding-bottom:84px}
+header{padding:18px 18px 8px}
+h1{margin:0;font-size:22px;letter-spacing:.5px}
+h1 span{color:var(--acc)}
+.sub{color:var(--mute);font-size:14px}
+main{padding:8px 16px 16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
+label{display:block;font-size:13px;color:var(--mute);margin:8px 0 4px}
+input{width:100%;padding:11px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit}
+button{font:inherit;border:0;border-radius:10px;padding:11px 14px;background:var(--acc);color:var(--on-acc,#fff);font-weight:600;cursor:pointer}
+button.alt{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.stats{display:flex;gap:10px}
+.stat{flex:1;text-align:center}
+.stat b{display:block;font-size:26px;color:var(--acc)}
+.stat small{color:var(--mute)}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.slot{aspect-ratio:1;border:2px dashed var(--line);border-radius:12px;display:flex;align-items:center;justify-content:center;color:var(--line);font-size:22px}
+.stamp{aspect-ratio:1;border:3px double var(--stamp);color:var(--stamp);border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:6px;line-height:1.15;transform:rotate(var(--r,-6deg))}
+.stamp b{font-size:15px}
+.stamp i{font-style:normal;font-size:10px;opacity:.9;word-break:break-word}
+.stamp u{font-size:9px;text-decoration:none;margin-top:2px}
+.stamp.logo{position:relative;display:block;border:0;border-radius:0;padding:0}
+.stamp.logo .disc{position:absolute;inset:0;border-radius:50%;border:3px double var(--stamp);background:#fff;overflow:hidden;display:flex;align-items:center;justify-content:center;box-shadow:0 1px 4px rgba(0,0,0,.25)}
+.stamp.logo .disc img{width:74%;height:74%;object-fit:contain;display:block}
+.stamp.logo .dt{position:absolute;left:50%;bottom:-6px;transform:translateX(-50%);background:var(--stamp);color:var(--bg);font-size:9px;font-weight:700;line-height:1.4;padding:1px 7px;border-radius:8px;white-space:nowrap}
+.new{animation:pop .5s}
+@keyframes pop{0%{transform:scale(1.6) rotate(0);opacity:0}100%{opacity:1}}
+video{width:100%;border-radius:12px;background:#000;aspect-ratio:1;object-fit:cover}
+.scanbox{position:relative}
+.frame{position:absolute;inset:18%;border:3px solid #fff;border-radius:14px;box-shadow:0 0 0 999px rgba(0,0,0,.35);pointer-events:none}
+.msg{margin-top:10px;padding:10px;border-radius:10px;font-size:14px;display:none}
+.msg.ok{display:block;background:rgba(40,160,80,.15);color:var(--ink)}
+.msg.err{display:block;background:rgba(200,52,26,.15);color:var(--ink)}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;max-width:560px;margin:auto;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px)}
+nav button{flex:1;background:transparent;color:var(--mute);border-radius:0;padding:14px 2px;font-size:13px}
+nav button.on{color:var(--acc);box-shadow:inset 0 3px 0 var(--acc)}
+.qr{display:flex;justify-content:center;background:#fff;padding:12px;border-radius:12px;margin-top:10px}
+.qr canvas{width:100%;max-width:300px;height:auto;border-radius:6px}
+.hide{display:none}
+.tema-presets{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+.tema-preset{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;border:2px solid var(--line);background:var(--bg);color:var(--ink);font-size:13px;font-weight:600;text-align:left}
+.tema-preset.active{border-color:var(--acc)}
+.tema-preset i{display:block;width:26px;height:26px;border-radius:50%;flex-shrink:0;border:3px solid}
+.tema-swatches{display:flex;flex-wrap:wrap;gap:12px;margin-top:6px}
+.tema-swatch{width:40px;height:40px;border-radius:50%;border:2px solid var(--line);padding:0}
+.tema-swatch.active{border-color:var(--ink);box-shadow:0 0 0 2px var(--card),0 0 0 4px var(--ink)}
+.tema-color-input{width:46px;height:40px;padding:0;border:1px solid var(--line);border-radius:8px;background:var(--bg)}
+.free{display:flex;align-items:center;gap:10px;margin-top:12px}
+small.hint{color:var(--mute);display:block;margin-top:8px}
+
+header{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:6px}
+header .hd{flex:1;min-width:200px}
+.acct{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--mute);flex-wrap:wrap}
+.acct b{font-weight:600;color:var(--ink);max-width:170px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+button.sm{padding:6px 10px;font-size:12px;border-radius:8px}
+.authwrap{position:fixed;inset:0;z-index:100;background:var(--bg);overflow:auto;padding:max(18px,env(safe-area-inset-top,0px)) 16px 28px}
+.authbox{max-width:420px;margin:0 auto}
+.tabs{display:flex;gap:6px;margin-bottom:12px}
+.tabs button{flex:1;background:transparent;color:var(--mute);border:1px solid var(--line)}
+.tabs button.on{background:var(--acc);color:var(--on-acc,#fff);border-color:var(--acc)}
+.gbtn{width:100%;display:flex;align-items:center;justify-content:center;gap:10px;background:#fff;color:#1f1f1f;border:1px solid #dadce0}
+.or{display:flex;align-items:center;gap:10px;color:var(--mute);font-size:12px;margin:14px 0 2px}
+.or:before,.or:after{content:"";flex:1;height:1px;background:var(--line)}
+button.link{background:transparent;color:var(--mute);padding:6px 0;text-decoration:underline;font-weight:500;font-size:13px}
+</style>
+<style>
+.evi{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--line)}
+.evi small{display:block;color:var(--mute);margin-top:2px}
+.evi .rkn{flex:1;min-width:0}
+.evi .acts{display:flex;gap:6px;flex:none}
+#box{margin-top:6px}
+#q{margin:4px 0 6px}
+.dlg{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.62);display:flex;align-items:center;justify-content:center;padding:20px}
+.dlg .box{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:20px;padding:22px 20px;width:100%;max-width:360px}
+.dlg .row{margin-top:14px;justify-content:flex-end}
+.ok-t{color:var(--acc);font-weight:600}
+</style>
+</head>
+<body>
+<header><div class="hd"><h1>ADMIN <span>CADERNETA</span></h1><div class="sub" id="who">Administração</div></div><div class="acct" id="acct"></div></header>
+<main>
+<section id="vLogin" class="hide">
+  <div class="card">
+    <div class="sub">Acesso reservado a administradores.</div>
+    <form id="lf" novalidate>
+      <label for="lEmail">Email</label>
+      <input id="lEmail" type="email" autocomplete="email" inputmode="email" autocapitalize="none" spellcheck="false">
+      <label for="lPass">Password</label>
+      <input id="lPass" type="password" autocomplete="current-password">
+      <div class="row"><button type="submit" id="lBtn" style="width:100%">Entrar</button></div>
+    </form>
+    <div class="msg" id="lMsg"></div>
+  </div>
+</section>
+<section id="vApp" class="hide">
+  <div class="card">
+    <div class="tabs" id="tabs"><button data-t="res" class="on">Resumo</button><button data-t="clu">Clubes</button><button data-t="eve">Eventos</button><button data-t="mot">Motards</button></div>
+    <input id="q" class="hide" placeholder="Pesquisar…" autocomplete="off">
+    <div id="box"></div>
+    <div class="msg" id="msg"></div>
+  </div>
+</section>
+</main>
+<script>
+var SUPABASE_URL="https://vkrgsdzggposgyrokotq.supabase.co";
+var SUPABASE_ANON_KEY="sb_publishable_Nm2_mXpKYR9zASGtCCrvXQ_zY0oP9Pj";
+</script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script>
+(function(){
+function $(id){return document.getElementById(id);}
+function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+function fd(i){var a=String(i).split('-');return a[2]+'/'+a[1]+'/'+a[0];}
+function nz(t){return String(t||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');}
+var sb=null,tab='res',data={clu:[],eve:[],mot:[]};
+function lMsg(t){var m=$('lMsg');m.className=t?'msg err':'msg';m.textContent=t||'';}
+function msg(t,good){var m=$('msg');m.className=t?('msg '+(good?'ok':'err')):'msg';m.textContent=t||'';}
+function view(v){$('vLogin').classList.toggle('hide',v!=='login');$('vApp').classList.toggle('hide',v!=='app');
+  $('acct').innerHTML=v==='app'?'<button class="alt sm" id="outBtn">Sair</button>':'';
+  if(v==='app')$('outBtn').onclick=function(){sb.auth.signOut();};}
+function ask(t){return new Promise(function(res){
+  var d=document.createElement('div');d.className='dlg';
+  d.innerHTML='<div class="box" role="dialog" aria-modal="true"><p style="margin:0">'+esc(t)+'</p><div class="row"><button class="alt" id="aN">Cancelar</button><button id="aY">Confirmar</button></div></div>';
+  document.body.appendChild(d);
+  function end(v){d.remove();res(v);}
+  $('aN').onclick=function(){end(false);};$('aY').onclick=function(){end(true);};
+  d.onclick=function(e){if(e.target===d)end(false);};
+});}
+var busy=false;
+function enter(session){
+  if(busy)return;busy=true;
+  var done=function(){busy=false;};
+  if(!session){view('login');return done();}
+  sb.rpc('is_admin').then(function(r){
+    if(r.error||r.data!==true){sb.auth.signOut();view('login');lMsg(r.error?'Não foi possível verificar o acesso.':'Esta conta não tem acesso de administrador.');return;}
+    view('app');lMsg('');setTab(tab);
+  }).then(done,done);
+}
+if(typeof supabase==='undefined'){view('login');lMsg('Não foi possível carregar a biblioteca do Supabase. Verifica a internet.');}
+else{
+  sb=supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY,{auth:{persistSession:true,autoRefreshToken:true}});
+  sb.auth.onAuthStateChange(function(ev,session){setTimeout(function(){if(ev==='TOKEN_REFRESHED')return;enter(session);},0);});
+}
+$('lf').onsubmit=function(ev){
+  ev.preventDefault();if(!sb)return;
+  var em=$('lEmail').value.trim(),pw=$('lPass').value;
+  if(!/^\S+@\S+\.\S+$/.test(em)||!pw)return lMsg('Escreve o email e a password.');
+  $('lBtn').disabled=true;lMsg('');
+  sb.auth.signInWithPassword({email:em,password:pw}).then(function(r){
+    $('lBtn').disabled=false;$('lPass').value='';
+    if(r.error)lMsg(/invalid login/i.test(r.error.message||'')?'Email ou password incorretos.':'Não foi possível entrar.');
+  },function(){$('lBtn').disabled=false;lMsg('Sem ligação à internet.');});
+};
+/* separadores */
+function setTab(t){
+  tab=t;msg('');
+  Array.prototype.forEach.call($('tabs').children,function(b){b.classList.toggle('on',b.dataset.t===t);});
+  $('q').classList.toggle('hide',t==='res');$('q').value='';
+  load();
+}
+$('tabs').onclick=function(e){var b=e.target.closest('button');if(b)setTab(b.dataset.t);};
+$('q').oninput=draw;
+function load(){
+  $('box').innerHTML='<small class="hint">A carregar…</small>';
+  var fn={res:'admin_resumo',clu:'admin_clubes',eve:'admin_eventos',mot:'admin_motards'}[tab],t=tab;
+  sb.rpc(fn).then(function(r){
+    if(r.error)throw r.error;
+    if(t!==tab)return;
+    if(t==='res')return resumo(r.data);
+    data[t]=r.data||[];draw();
+  }).catch(function(e){$('box').innerHTML='';msg('Erro: '+(e&&e.message||'não foi possível carregar.'));});
+}
+function resumo(d){
+  var T=[['clubes','Clubes'],['eventos','Eventos'],['a_decorrer','A decorrer'],['carimbos','Carimbos'],['motards','Motards ativos'],['contas','Contas']];
+  $('box').innerHTML='<div class="stats" style="margin:8px 0">'+T.slice(0,3).map(function(x){return '<div class="stat"><b>'+esc(d[x[0]])+'</b><small>'+x[1]+'</small></div>';}).join('')+'</div>'
+   +'<div class="stats" style="margin:8px 0">'+T.slice(3).map(function(x){return '<div class="stat"><b>'+esc(d[x[0]])+'</b><small>'+x[1]+'</small></div>';}).join('')+'</div>';
+}
+function draw(){
+  var q=nz($('q').value),h='';
+  if(tab==='clu'){
+    var a=data.clu.filter(function(c){return !q||nz(c.nome+' '+c.cidade+' '+c.email).indexOf(q)>=0;});
+    h=a.map(function(c){return '<div class="evi"><div class="rkn"><b>'+esc(c.nome)+' · '+esc(c.cidade)+'</b><small>'+esc(c.email||'sem email')+' · '+c.eventos+' evento(s) · '+c.carimbos+' carimbo(s)</small></div><div class="acts"><button class="alt sm" data-a="ec" data-id="'+c.user_id+'">Editar</button><button class="alt sm" data-a="dc" data-id="'+c.user_id+'">Apagar</button></div></div>';}).join('');
+  }else if(tab==='eve'){
+    var b=data.eve.filter(function(e){return !q||nz(e.nome+' '+e.clube+' '+e.cidade).indexOf(q)>=0;});
+    h=b.map(function(e){return '<div class="evi"><div class="rkn"><b>'+esc(e.nome)+'</b><small>'+esc(e.clube)+' · '+esc(e.cidade)+' · '+fd(e.inicio)+(e.fim!==e.inicio?' a '+fd(e.fim):'')+' · '+e.carimbos+' carimbo(s)</small></div><div class="acts"><button class="alt sm" data-a="de" data-id="'+e.id+'">Apagar</button></div></div>';}).join('');
+  }else if(tab==='mot'){
+    var m=data.mot.filter(function(x){return !q||nz(x.nome+' '+(x.clube||'')+' '+(x.email||'')).indexOf(q)>=0;});
+    h=m.map(function(x){return '<div class="evi"><div class="rkn"><b>'+esc(x.nome)+'</b><small>'+(x.clube?esc(x.clube)+' · ':'')+esc(x.email||'sem email')+' · '+x.clubes+' clube(s) · '+(x.ranking?'<span class="ok-t">no ranking</span>':'fora do ranking')+'</small></div><div class="evcd">'+x.carimbos+'<small>carimbos</small></div></div>';}).join('');
+  }
+  $('box').innerHTML=h||'<small class="hint">Sem resultados.</small>';
+}
+/* ações */
+var ERR={nao:'Sem permissão.',existe:'Já existe um clube com esse nome.',invalido:'Nome ou cidade inválidos (2 a 40 e 2 a 30 caracteres).'};
+function act(fn,args,okTxt){
+  return sb.rpc(fn,args).then(function(r){
+    if(r.error){msg('Erro: '+r.error.message);return;}
+    if(r.data==='ok'){msg(okTxt,true);load();}else msg(ERR[r.data]||'Não foi possível concluir.');
+  },function(){msg('Sem ligação. Tenta de novo.');});
+}
+$('box').onclick=function(e){
+  var b=e.target.closest('button[data-a]');if(!b)return;msg('');
+  var id=b.dataset.id,a=b.dataset.a;
+  if(a==='ec'){
+    var c=data.clu.filter(function(x){return x.user_id===id;})[0];if(!c)return;
+    var n=prompt('Nome do clube',c.nome);if(n===null)return;
+    var ci=prompt('Cidade',c.cidade);if(ci===null)return;
+    act('admin_editar_clube',{u:id,n:n.trim(),c:ci.trim()},'Clube atualizado.');
+  }else if(a==='dc'){
+    var k=data.clu.filter(function(x){return x.user_id===id;})[0];if(!k)return;
+    ask('Apagar o clube "'+k.nome+'" com '+k.eventos+' evento(s) e '+k.carimbos+' carimbo(s) dos motards? Não se pode desfazer. A conta de login do clube não é apagada.').then(function(y){if(y)act('admin_apagar_clube',{u:id},'Clube apagado.');});
+  }else if(a==='de'){
+    var v=data.eve.filter(function(x){return x.id===id;})[0];if(!v)return;
+    ask('Apagar o evento "'+v.nome+'" ('+v.clube+')? '+(v.carimbos?'Vai remover também '+v.carimbos+' carimbo(s) dos motards no ranking. ':'')+'O QR deixa de funcionar. Não se pode desfazer.').then(function(y){if(y)act('admin_apagar_evento',{t:id},'Evento apagado.');});
+  }
+};
+})();
+</script>
+</body>
+</html>
