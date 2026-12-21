@@ -67,6 +67,9 @@ nav button.on{color:var(--acc);box-shadow:inset 0 3px 0 var(--acc)}
 .tema-swatch.active{border-color:var(--ink);box-shadow:0 0 0 2px var(--card),0 0 0 4px var(--ink)}
 .tema-color-input{width:46px;height:40px;padding:0;border:1px solid var(--line);border-radius:8px;background:var(--bg)}
 .free{display:flex;align-items:center;gap:10px;margin-top:12px}
+.svo button.alt{color:#fff;border-color:rgba(255,255,255,.6)}
+.svo button{max-width:100%}
+select{width:100%;padding:11px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit}
 small.hint{color:var(--mute);display:block;margin-top:8px}
 
 header{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:6px}
@@ -154,11 +157,27 @@ button.link{background:transparent;color:var(--mute);padding:6px 0;text-decorati
       <div class="stat"><b id="sK">0</b><small>cidades</small></div>
     </div>
   </div>
+  <div class="card hide" id="filaCard">
+    <b>⏳ Carimbos por validar</b>
+    <small class="hint" id="filaTxt" style="margin-top:2px"></small>
+    <div id="filaList"></div>
+    <div class="msg" id="filaMsg"></div>
+    <div class="row"><button id="filaGo">Validar agora</button><button class="alt" id="filaX">Fechar</button></div>
+  </div>
   <div class="card hide" id="evCard">
     <b>Próximos eventos</b>
     <div id="evBox"></div>
   </div>
   <div class="card">
+    <div class="row" style="margin:0 0 8px;align-items:center"><button class="alt sm" id="fTog" type="button">🔎 Filtrar</button><span class="sub" id="fCt"></span></div>
+    <div class="hide" id="fBox" style="margin-bottom:10px">
+      <input id="fQ" type="search" placeholder="Pesquisar clube, cidade ou evento" autocomplete="off" aria-label="Pesquisar carimbos">
+      <label for="fClube">Clube</label><select id="fClube"></select>
+      <label for="fCid">Localidade</label><select id="fCid"></select>
+      <div class="row" style="margin-top:0"><div style="flex:1;min-width:120px"><label for="fAno">Ano</label><select id="fAno"></select></div><div style="flex:1;min-width:120px"><label for="fMes">Mês</label><select id="fMes"></select></div></div>
+      <label for="fOrd">Ordenar</label><select id="fOrd"></select>
+      <div class="row"><button class="alt sm" id="fClr" type="button">Limpar filtros</button></div>
+    </div>
     <div class="grid" id="grid"></div>
     <div class="pager"><button class="alt" id="pgPrev" aria-label="Página anterior">‹</button><span id="pgInfo"></span><button class="alt" id="pgNext" aria-label="Página seguinte">›</button></div>
     <div class="row"><button id="shBtn">Partilhar esta página</button></div>
@@ -241,6 +260,7 @@ button.link{background:transparent;color:var(--mute);padding:6px 0;text-decorati
   <div class="authbox hide" id="authBox">
     <h1 style="margin-top:18px">CADERNETA <span>MOTARD</span></h1>
     <div class="sub">Entra para guardares os teus carimbos na nuvem e usares a caderneta em vários telemóveis.</div>
+    <div class="msg ok" id="aPend" style="display:none;margin-top:12px">Tens um carimbo à espera! Entra na tua conta (ou continua sem conta) para o receberes.</div>
     <div class="card" style="margin-top:16px">
       <div class="tabs" id="aTabs"><button type="button" id="tLogin" class="on">Entrar</button><button type="button" id="tSignup">Criar conta</button></div>
       <button type="button" class="gbtn" id="gBtn"><svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg> Continuar com Google</button>
@@ -277,7 +297,7 @@ var SUPABASE_ANON_KEY="sb_publishable_Nm2_mXpKYR9zASGtCCrvXQ_zY0oP9Pj";
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script>
 (function(){
-var APP_VERSION='v27';
+var APP_VERSION='v33';
 /* Registo de erros (curtos, sem dados pessoais): no máximo 5 por sessão, sem repetir */
 var errQ=[],errSeen={},errN=0;
 function logErr(msg,where){
@@ -301,6 +321,7 @@ function loadSt(key){
   var o={nome:'',stamps:[]};
   try{var raw=localStorage.getItem(key);if(raw){var p=JSON.parse(raw);if(p&&Array.isArray(p.stamps))o=p;}}catch(e){}
   if(!o.logos||typeof o.logos!=='object'||Array.isArray(o.logos))o.logos={};
+  if(!o.apagados||typeof o.apagados!=='object'||Array.isArray(o.apagados))o.apagados={};
   return o;
 }
 var st=loadSt(KEY);
@@ -326,6 +347,61 @@ document.querySelectorAll('nav button').forEach(function(b){b.onclick=function()
 
 /* Caderneta */
 var lastId=null,pg=null;
+/* Filtros dos carimbos */
+var MESES=['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
+var ORDS=[['cad','Ordem da caderneta'],['rec','Mais recentes'],['ant','Mais antigos'],['az','Clube A-Z']];
+var flt={q:'',clube:'',cid:'',ano:'',mes:'',ord:'cad'};
+function fReset(){flt={q:'',clube:'',cid:'',ano:'',mes:'',ord:'cad'};$('fQ').value='';}
+function fActive(){return !!(flt.q||flt.clube||flt.cid||flt.ano||flt.mes||flt.ord!=='cad');}
+function fMatch(x){
+  if(flt.clube&&x.id!==flt.clube)return false;
+  if(flt.cid&&String(x.cid).toLowerCase()!==flt.cid)return false;
+  if(flt.ano&&x.data.slice(0,4)!==flt.ano)return false;
+  if(flt.mes&&x.data.slice(5,7)!==flt.mes)return false;
+  if(flt.q&&normT(x.nome+' '+x.cid+' '+(x.ev||'')).indexOf(normT(flt.q))<0)return false;
+  return true;
+}
+function viewIdx(){
+  var a=[],S=st.stamps;
+  S.forEach(function(x,i){if(fMatch(x))a.push(i);});
+  if(flt.ord==='rec')a.sort(function(x,y){var A=S[x],B=S[y];return A.data<B.data?1:A.data>B.data?-1:y-x;});
+  else if(flt.ord==='ant')a.sort(function(x,y){var A=S[x],B=S[y];return A.data<B.data?-1:A.data>B.data?1:x-y;});
+  else if(flt.ord==='az')a.sort(function(x,y){var A=S[x],B=S[y],c=normT(A.nome).localeCompare(normT(B.nome));return c||(A.data<B.data?-1:A.data>B.data?1:x-y);});
+  return a;
+}
+function fDesc(){
+  var p=[],f;
+  if(flt.clube){f=st.stamps.filter(function(x){return x.id===flt.clube;})[0];if(f)p.push(f.nome);}
+  if(flt.cid){f=st.stamps.filter(function(x){return String(x.cid).toLowerCase()===flt.cid;})[0];p.push(f?f.cid:flt.cid);}
+  if(flt.ano||flt.mes)p.push(((flt.mes?MESES[+flt.mes-1]+' ':'')+(flt.ano||'')).trim());
+  if(flt.q)p.push('“'+flt.q+'”');
+  return p.join(' · ');
+}
+function fOpts(el,items,cur,all){
+  el.innerHTML='<option value="">'+all+'</option>'+items.map(function(x){return '<option value="'+esc(x[0])+'"'+(x[0]===cur?' selected':'')+'>'+esc(x[1])+'</option>';}).join('');
+}
+function renderFlt(){
+  var cl={},ci={},an={};
+  st.stamps.forEach(function(x){cl[x.id]=x.nome;var k=String(x.cid).toLowerCase();if(!ci[k])ci[k]=x.cid;an[x.data.slice(0,4)]=1;});
+  if(flt.clube&&!cl[flt.clube])flt.clube='';
+  if(flt.cid&&!ci[flt.cid])flt.cid='';
+  if(flt.ano&&!an[flt.ano])flt.ano='';
+  var byName=function(o){return Object.keys(o).sort(function(a,b){return normT(o[a]).localeCompare(normT(o[b]));}).map(function(k){return [k,o[k]];});};
+  fOpts($('fClube'),byName(cl),flt.clube,'Todos os clubes');
+  fOpts($('fCid'),byName(ci),flt.cid,'Todas as localidades');
+  fOpts($('fAno'),Object.keys(an).sort().reverse().map(function(y){return [y,y];}),flt.ano,'Todos');
+  fOpts($('fMes'),MESES.map(function(m,i){return [String(i+1).padStart(2,'0'),m];}),flt.mes,'Todos');
+  $('fOrd').innerHTML=ORDS.map(function(o){return '<option value="'+o[0]+'"'+(o[0]===flt.ord?' selected':'')+'>'+o[1]+'</option>';}).join('');
+  $('fTog').textContent='🔎 Filtrar'+(fActive()?' ●':'');
+}
+$('fTog').onclick=function(){$('fBox').classList.toggle('hide');};
+$('fQ').oninput=function(){flt.q=this.value.trim();pg=0;render();};
+$('fClube').onchange=function(){flt.clube=this.value;pg=0;render();};
+$('fCid').onchange=function(){flt.cid=this.value;pg=0;render();};
+$('fAno').onchange=function(){flt.ano=this.value;pg=0;render();};
+$('fMes').onchange=function(){flt.mes=this.value;pg=0;render();};
+$('fOrd').onchange=function(){flt.ord=this.value;pg=0;render();};
+$('fClr').onclick=function(){fReset();pg=0;render();};
 function render(){
   $('nome').value=st.nome||'';
   $('clube').value=st.clube||'';
@@ -336,13 +412,17 @@ function render(){
   $('sN').textContent=st.stamps.length;
   $('sC').textContent=Object.keys(clubs).length;
   $('sK').textContent=Object.keys(cities).length;
-  var PER=9,nPg=Math.max(10,Math.ceil(st.stamps.length/PER));
-  if(pg===null)pg=Math.floor(Math.max(0,st.stamps.length-1)/PER);
+  renderFlt();
+  var PER=9,vi=viewIdx(),fa=fActive(),total=vi.length;
+  var nPg=fa?Math.max(1,Math.ceil(total/PER)):Math.max(10,Math.ceil(total/PER));
+  if(pg===null)pg=fa?0:Math.floor(Math.max(0,total-1)/PER);
   pg=Math.max(0,Math.min(nPg-1,pg));
+  $('fCt').textContent=fa?(total+' de '+st.stamps.length+' carimbos'):'';
   var h='',lgs={};
   Object.keys(st.logos||{}).forEach(function(k){if(okLogo(st.logos[k]))lgs[k]=st.logos[k];});
-  st.stamps.forEach(function(s,i){
-    if(i<pg*PER||i>=pg*PER+PER)return;
+  vi.forEach(function(i,k){
+    var s=st.stamps[i];
+    if(k<pg*PER||k>=pg*PER+PER)return;
     var rot0=((i*7)%13)-6;
     if(lgs[s.id]){
       var lab=esc(s.nome+' · '+s.cid+(s.ev?' · '+s.ev:''));
@@ -353,11 +433,12 @@ function render(){
     var rot=((i*7)%13)-6;
     h+='<div class="stamp'+(s.uid===lastId?' new':'')+'" data-i="'+i+'" style="--r:'+rot+'deg"><b>'+esc(ini)+'</b><i>'+esc(s.nome)+'</i><i>'+esc(s.cid)+'</i><u>'+fmt(s.data)+(s.ev?' · '+esc(s.ev):'')+'</u></div>';
   });
-  for(var j=Math.max(st.stamps.length,pg*PER);j<pg*PER+PER;j++)h+='<div class="slot">'+(j+1)+'</div>';
+  if(!fa)for(var j=Math.max(total,pg*PER);j<pg*PER+PER;j++)h+='<div class="slot">'+(j+1)+'</div>';
+  else if(!total)h+='<div class="sub" style="grid-column:1/-1;text-align:center;padding:18px 0">Nenhum carimbo com estes filtros.</div>';
   $('pgInfo').textContent='Página '+(pg+1)+' de '+nPg;
   $('pgPrev').disabled=pg<=0;$('pgNext').disabled=pg>=nPg-1;
   $('grid').innerHTML=h;
-  renderAch();
+  renderAch();renderFila();fetchLogos();
 }
 /* Detalhe do carimbo */
 var dlgEl=null;
@@ -384,6 +465,7 @@ function openStamp(i){
   var armed=false;
   $('dlgDel').onclick=function(){
     if(!armed){armed=true;this.textContent='Confirmar: apagar';return;}
+    st.apagados[s.uid]=Date.now();
     st.stamps.splice(i,1);
     if(!st.stamps.some(function(x){return x.id===s.id;}))delete st.logos[s.id];
     save();closeStamp();render();
@@ -401,23 +483,25 @@ $('grid').addEventListener('touchstart',function(e){tx=e.touches[0].clientX;},{p
 $('grid').addEventListener('touchend',function(e){if(tx===null)return;var dx=e.changedTouches[0].clientX-tx;tx=null;if(Math.abs(dx)>60)goPg(dx<0?1:-1);},{passive:true});
 $('clear').onclick=function(){$('clearMsg').style.display='block';};
 $('clearNo').onclick=function(){$('clearMsg').style.display='none';};
-$('clearYes').onclick=function(){st.stamps=[];st.logos={};pg=0;save();$('clearMsg').style.display='none';render();};
+$('clearYes').onclick=function(){var tn=Date.now();st.stamps.forEach(function(x){st.apagados[x.uid]=tn;});st.stamps=[];st.logos={};pg=0;save();$('clearMsg').style.display='none';render();};
 
 /* Leitura de código */
 function msg(t,ok){['scanMsg','scanMsg2'].forEach(function(id){var m=$(id);m.className='msg '+(ok?'ok':'err');m.textContent=t;});}
 function onDecoded(t){$('manual').value=String(t).trim();var lg=lastLogo;lastLogo=null;handle(t,lg);}
-function addStamp(s,lg){
+function addStamp(s,lg,quiet){
+  var M=quiet?function(){}:msg;
   s.uid=s.id+'|'+s.data+'|'+s.ev;
   if(lg)st.logos[s.id]=lg;
   if(st.stamps.some(function(x){return x.uid===s.uid;})){
-    if(lg){save();render();msg('Logotipo de '+s.nome+' atualizado.',true);}
-    else msg('Já tens o carimbo de '+s.nome+' para este evento hoje.',false);
+    if(lg){save();render();M('Logotipo de '+s.nome+' atualizado.',true);}
+    else M('Já tens o carimbo de '+s.nome+' para este evento hoje.',false);
     return;
   }
   var b4=achDone();
+  s.c=Date.now();delete st.apagados[s.uid];fReset();
   st.stamps.push(s);pg=Math.floor((st.stamps.length-1)/9);save();lastId=s.uid;render();
   var aft=achDone(),nw=ACH.filter(function(x){return aft.indexOf(x.id)>=0&&b4.indexOf(x.id)<0;});
-  msg('Carimbo adicionado: '+s.nome+' ('+s.cid+')'+(nw.length?' · 🏆 Nova conquista: '+nw.map(function(x){return x.nome;}).join(', '):''),true);
+  M('Carimbo adicionado: '+s.nome+' ('+s.cid+')'+(nw.length?' · 🏆 Nova conquista: '+nw.map(function(x){return x.nome;}).join(', '):''),true);
   if(navigator.vibrate)try{navigator.vibrate(120);}catch(e){}
 }
 function validar(tok,logo,pos){
@@ -434,7 +518,10 @@ function validar(tok,logo,pos){
     if(d.estado==='longe'){msg('Estás longe do local do evento. Para carimbar tens de estar lá.',false);return;}
     if(d.estado==='limite'){msg('Já carimbaste vários eventos hoje. Tenta amanhã.',false);return;}
     addStamp({id:d.clube,nome:d.nome,cid:d.cidade,ev:d.evento||'',data:today()},okLogo(logo)?logo:null);
-  }).catch(function(){msg('Não foi possível validar o QR. Verifica a internet e tenta de novo.',false);});
+  }).catch(function(e){
+    if(cloud.uid&&(!navigator.onLine||!e||(!e.code&&/fetch|network|load failed|timeout/i.test(String(e.message||''))))){enqueue(tok,logo,pos);return;}
+    msg('Não foi possível validar o QR. Verifica a internet e tenta de novo.',false);
+  });
   return true;
 }
 function pedirLocal(tok,logo){
@@ -445,7 +532,9 @@ function pedirLocal(tok,logo){
   },{enableHighAccuracy:true,timeout:15000,maximumAge:60000});
 }
 function handle(text,logo){
-  var p=String(text||'').trim().split('|');
+  var tx=String(text||'').trim(),lk=/^https?:\/\//i.test(tx)?/[?&]e=([A-Za-z0-9]{6,40})/.exec(tx):null;
+  if(lk)return validar(lk[1],/[?&]l=1(&|$)/.test(tx)?logo:null);
+  var p=tx.split('|');
   if(p[0]==='CMK2'&&p[1])return validar(p[1],p[2]==='L'?logo:null);
   if(p[0]==='CMK1'){msg('Este QR é de uma versão antiga. Pede ao clube um QR novo.',false);return false;}
   msg('Este QR não é de um clube da caderneta.',false);return false;
@@ -633,7 +722,7 @@ function saveBlob(blob,name,direct){
   if(direct&&shareBlob(blob,name))return;
   if(direct){dlBlob(blob,name);return;}
   var isImg=/^image\//.test(blob.type),u=URL.createObjectURL(blob);
-  var o=document.createElement('div');
+  var o=document.createElement('div');o.className='svo';
   o.style.cssText='position:fixed;inset:0;z-index:99;background:rgba(0,0,0,.88);overflow:auto;padding:16px;display:flex;flex-direction:column;align-items:center;gap:12px;color:#fff;font:15px system-ui,sans-serif';
   o.innerHTML='<b>'+(isImg?'Guardar imagem':'Guardar PDF')+'</b>'
     +(isImg?'<img src="'+u+'" style="max-width:100%;max-height:55vh;border-radius:10px;background:#fff"><small style="text-align:center;opacity:.8">Mantém o dedo premido na imagem e escolhe “Descarregar imagem”, ou usa o botão abaixo.</small>'
@@ -666,7 +755,7 @@ $('bkImp').onchange=function(){
     st.stamps.forEach(function(x){have[x.uid]=1;});
     d.stamps.forEach(function(x){
       if(!x||typeof x.id!=='string'||typeof x.nome!=='string'||typeof x.cid!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(x.data))return;
-      var n={id:x.id,nome:x.nome,cid:x.cid,ev:String(x.ev||''),data:x.data};
+      var n={id:x.id,nome:x.nome,cid:x.cid,ev:String(x.ev||''),data:x.data,c:Date.now()};
       n.uid=n.id+'|'+n.data+'|'+n.ev;
       if(have[n.uid]){dup++;return;}
       have[n.uid]=1;st.stamps.push(n);add++;
@@ -753,10 +842,11 @@ function setGuest(on){try{if(on)localStorage.setItem('caderneta-guest','1');else
 function redirectUrl(){return location.origin+location.pathname;}
 function unwrap(p){return p.then(function(r){if(r.error)throw r.error;return r.data;});}
 function refreshAll(){pg=null;aplicarTema(st.cor,st.fundo);renderTema();render();renderEv();}
-function showApp(){$('auth').classList.add('hide');renderAcct();registarUso();flushErr();}
+function showApp(){$('auth').classList.add('hide');renderAcct();registarUso();flushErr();loadFila();flushFila();procPend();fetchLogos();}
 function showAuth(){
   $('auth').classList.remove('hide');$('authLoad').classList.add('hide');$('authBox').classList.remove('hide');
   $('aSetup').style.display=cfgOK()?'none':'block';
+  $('aPend').style.display=hasPend()?'block':'none';
   if(!recovering)aMsg('',true);
 }
 function aMsg(t,ok){var m=$('aMsg');if(!t){m.className='msg';m.textContent='';return;}m.className='msg '+(ok?'ok':'err');m.textContent=t;}
@@ -857,7 +947,9 @@ function cleanStamps(a){
     if(!x||typeof x.id!=='string'||typeof x.nome!=='string'||typeof x.cid!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(x.data))return;
     var n={id:x.id,nome:x.nome,cid:x.cid,ev:String(x.ev||''),data:x.data};
     n.uid=n.id+'|'+n.data+'|'+n.ev;
-    if(have[n.uid])return;have[n.uid]=1;out.push(n);
+    var cc=Number(x.c)||0;if(cc>0)n.c=cc;
+    if(have[n.uid]!==undefined){if((n.c||0)>(out[have[n.uid]].c||0))out[have[n.uid]]=n;return;}
+    have[n.uid]=out.length;out.push(n);
   });
   out.sort(function(a,b){return a.data<b.data?-1:a.data>b.data?1:0;});
   return out;
@@ -866,16 +958,56 @@ function schedulePush(){
   clearTimeout(cloud.timer);setSync('a guardar…');
   cloud.timer=setTimeout(doPush,1500);
 }
-function doPush(){
+function liveStamps(a,tomb){return a.filter(function(x){var t=+tomb[x.uid]||0;return !t||(x.c||0)>t;});}
+function pruneTomb(t){var k=Object.keys(t);if(k.length<=300)return t;k.sort(function(a,b){return t[b]-t[a];});var o={};k.slice(0,300).forEach(function(x){o[x]=t[x];});return o;}
+function stSig(a){return a.map(function(x){return x.uid+':'+(x.c||0);}).sort().join(',');}
+/* junta o que está na nuvem com o que está no telemóvel (união dos carimbos; apagados ganham aos mais antigos) */
+function mergeRow(d,cl){
+  var cs=cleanStamps(d?d.stamps:[]),tomb={},localBefore=stSig(st.stamps);
+  var ct=(d&&d.apagados&&typeof d.apagados==='object'&&!Array.isArray(d.apagados))?d.apagados:{};
+  [ct,st.apagados||{}].forEach(function(o){Object.keys(o).forEach(function(k){var v=+o[k]||0;if(v>(tomb[k]||0))tomb[k]=v;});});
+  var merged=liveStamps(cleanStamps(st.stamps.concat(cs)),tomb),upd=Number(d&&d.updated)||0,fromCloud=false;
+  if(d&&upd>(st.updated||0)){
+    st.nome=String(d.nome||'').slice(0,40);st.clube=String(d.clube||'').slice(0,40);st.ranking=!!d.ranking;
+    st.cor=corValida(d.cor)?d.cor:null;st.fundo=FUNDOS[d.fundo]?d.fundo:'auto';st.updated=upd;fromCloud=true;
+  }
+  st.stamps=merged;st.apagados=pruneTomb(tomb);
+  Object.keys(cl).forEach(function(k){if(!st.logos[k]&&merged.some(function(x){return x.id===k;}))st.logos[k]=cl[k];});
+  var need=!d||stSig(merged)!==stSig(cs)||Object.keys(st.apagados).some(function(k){return (+ct[k]||0)!==st.apagados[k];})||(st.updated||0)>upd;
+  return {need:need,chg:fromCloud||stSig(merged)!==localBefore};
+}
+function pullCloud(){
+  var uid=cloud.uid;
+  return Promise.all([
+    sb.from('caderneta').select('*').eq('user_id',uid).maybeSingle(),
+    sb.from('caderneta_logos').select('club_id,img').eq('user_id',uid)
+  ]).then(function(r){
+    if(r[0].error)throw r[0].error;if(r[1].error)throw r[1].error;
+    if(cloud.uid!==uid)return false;
+    var cl={};(r[1].data||[]).forEach(function(row){if(okLogo(row.img))cl[row.club_id]=row.img;});
+    cloud.logos=cl;
+    var m=mergeRow(r[0].data,cl);cloud.pulled=Date.now();
+    if(m.chg){saveLocal();aplicarTema(st.cor,st.fundo);renderTema();render();renderEv();}
+    return m.need;
+  });
+}
+function syncCloud(forcePush){
   if(!cloud.uid||!sb)return Promise.resolve(false);
-  clearTimeout(cloud.timer);
+  return pullCloud().then(function(need){
+    if(need||forcePush)return pushNow();
+    setSync('☁ guardado');return true;
+  }).catch(function(){setSync('sem ligação · guardado no telemóvel');return false;});
+}
+function doPush(){clearTimeout(cloud.timer);setSync('a guardar…');return syncCloud(true);}
+function pushNow(){
+  if(!cloud.uid||!sb)return Promise.resolve(false);
   var uid=cloud.uid,adds={},rows=[],dels=[];
   Object.keys(st.logos).forEach(function(k){
     if(okLogo(st.logos[k])&&cloud.logos[k]!==st.logos[k]){adds[k]=st.logos[k];rows.push({user_id:uid,club_id:k,img:st.logos[k]});}
   });
   Object.keys(cloud.logos).forEach(function(k){if(!st.logos[k])dels.push(k);});
   setSync('a guardar…');
-  var steps=[sb.from('caderneta').upsert({user_id:uid,nome:st.nome||'',clube:st.clube||'',ranking:!!st.ranking,stamps:st.stamps,cor:st.cor||null,fundo:st.fundo||'auto',updated:st.updated||Date.now()})];
+  var steps=[sb.from('caderneta').upsert({user_id:uid,nome:st.nome||'',clube:st.clube||'',ranking:!!st.ranking,stamps:st.stamps,cor:st.cor||null,fundo:st.fundo||'auto',apagados:st.apagados||{},updated:st.updated||Date.now()})];
   if(rows.length)steps.push(sb.from('caderneta_logos').upsert(rows));
   if(dels.length)steps.push(sb.from('caderneta_logos').delete().eq('user_id',uid).in('club_id',dels));
   return Promise.all(steps).then(function(rs){
@@ -889,22 +1021,11 @@ function onUser(u){
   var uid=u.uid||u.id;
   cloud.uid=uid;cloud.email=u.email||'';cloud.logos={};KEY='caderneta-motard-u-'+uid;st=loadSt(KEY);
   setGuest(false);setSync('a sincronizar…');
-  Promise.all([
-    sb.from('caderneta').select('*').eq('user_id',uid).maybeSingle(),
-    sb.from('caderneta_logos').select('club_id,img').eq('user_id',uid)
-  ]).then(function(r){
-    if(r[0].error)throw r[0].error;if(r[1].error)throw r[1].error;
-    var d=r[0].data,cl={};
-    (r[1].data||[]).forEach(function(row){if(okLogo(row.img))cl[row.club_id]=row.img;});
-    cloud.logos=cl;
-    if(d&&(Number(d.updated)||0)>(st.updated||0)){
-      st={nome:String(d.nome||'').slice(0,40),clube:String(d.clube||'').slice(0,40),ranking:!!d.ranking,stamps:cleanStamps(d.stamps),logos:Object.assign({},cl),cor:corValida(d.cor)?d.cor:null,fundo:FUNDOS[d.fundo]?d.fundo:'auto',updated:Number(d.updated)};
-    }
-  }).then(function(){
+  pullCloud().then(function(){
     /* junta o que foi feito sem conta neste telemóvel (uma só vez) */
     var g=loadSt(GUEST_KEY),had=g.stamps.length>0||Object.keys(g.logos).length>0;
     if(had){
-      st.stamps=cleanStamps(st.stamps.concat(g.stamps));
+      st.stamps=liveStamps(cleanStamps(st.stamps.concat(g.stamps)),st.apagados);
       Object.keys(g.logos).forEach(function(k){if(okLogo(g.logos[k])&&!st.logos[k])st.logos[k]=g.logos[k];});
       if(!st.nome&&g.nome)st.nome=String(g.nome).slice(0,40);
       if(!st.clube&&g.clube)st.clube=String(g.clube).slice(0,40);
@@ -963,7 +1084,7 @@ $('privBtn').onclick=function(){
 };
 function wipeAccount(){
   var uid=cloud.uid;clearTimeout(cloud.timer);
-  try{localStorage.removeItem('caderneta-motard-u-'+uid);localStorage.removeItem('caderneta-uso-'+uid);}catch(e){}
+  try{localStorage.removeItem('caderneta-motard-u-'+uid);localStorage.removeItem('caderneta-uso-'+uid);localStorage.removeItem('caderneta-fila-'+uid);}catch(e){}
   cloud.uid=null;cloud.email='';cloud.logos={};setGuest(false);
   if(sb)sb.auth.signOut();
   KEY=GUEST_KEY;st=loadSt(KEY);refreshAll();renderAcct();showAuth();
@@ -992,6 +1113,93 @@ $('delBtn').onclick=function(){
     }).catch(function(){q('delNo').disabled=false;b.disabled=false;dm('Sem ligação. Tenta de novo.');});
   };
 };
+/* Link do QR (?e=ID): guarda o pedido e trata-o quando a app estiver pronta */
+function hasPend(){try{var p=JSON.parse(localStorage.getItem('caderneta-pend')||'null');return !!(p&&p.t&&Date.now()-p.ts<216e5);}catch(e){return false;}}
+function clearPend(){try{localStorage.removeItem('caderneta-pend');}catch(e){}}
+(function(){
+  try{
+    var u=new URL(location.href),e=u.searchParams.get('e');
+    if(e&&/^[A-Za-z0-9]{6,40}$/.test(e)){
+      localStorage.setItem('caderneta-pend',JSON.stringify({t:e,ts:Date.now()}));
+      history.replaceState(null,'',u.pathname);
+    }
+  }catch(x){}
+})();
+function procPend(){
+  var p=null;
+  try{p=JSON.parse(localStorage.getItem('caderneta-pend')||'null');}catch(e){}
+  clearPend();
+  if(!p||!p.t||Date.now()-p.ts>216e5)return;
+  show('scan');handle('CMK2|'+p.t,null);
+}
+/* Logótipos dos clubes (guardados no perfil do clube): vai buscar os que faltam */
+var logoTry={};
+function fetchLogos(){
+  if(!sb)return;
+  var ids=[];
+  st.stamps.forEach(function(x){if(!okLogo(st.logos[x.id])&&!logoTry[x.id]&&ids.indexOf(x.id)<0)ids.push(x.id);});
+  ids.slice(0,12).forEach(function(id){
+    logoTry[id]=1;
+    sb.rpc('logo_clube',{c:id}).then(function(r){
+      if(r.error||!okLogo(r.data))return;
+      st.logos[id]=r.data;save();render();
+    },function(){delete logoTry[id];});
+  });
+}
+/* Fila offline: carimbos lidos sem rede, validados quando voltar a internet */
+var fila=[],filaNote='',filaBusy=false;
+function filaKey(){return 'caderneta-fila-'+(cloud.uid||'');}
+function loadFila(){
+  fila=[];
+  try{var a=JSON.parse(localStorage.getItem(filaKey())||'[]');if(Array.isArray(a))fila=a.filter(function(x){return x&&typeof x.t==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(x.d);}).slice(0,20);}catch(e){fila=[];}
+  renderFila();
+}
+function saveFila(){try{localStorage.setItem(filaKey(),JSON.stringify(fila));}catch(e){}renderFila();}
+function renderFila(){
+  var c=$('filaCard');if(!c)return;
+  var L=cloud.uid?(fila||[]):[],show=L.length||filaNote;
+  c.classList.toggle('hide',!show);
+  if(!show)return;
+  $('filaTxt').textContent=L.length?(L.length+(L.length===1?' carimbo guardado sem rede. Será validado quando houver internet.':' carimbos guardados sem rede. Serão validados quando houver internet.')):'';
+  $('filaList').innerHTML=L.map(function(x,i){return '<div class="evi"><div class="rkn"><b>Evento por validar ⏳</b><small>'+fmt(x.d)+(x.lat!=null?' · com localização':'')+'</small></div><button class="alt sm" data-i="'+i+'">Remover</button></div>';}).join('');
+  $('filaGo').classList.toggle('hide',!L.length);
+  var m=$('filaMsg');m.className=filaNote?'msg ok':'msg';m.textContent=filaNote;
+}
+function enqueue(tok,logo,pos){
+  var d=today();
+  if(fila.some(function(x){return x.t===tok&&x.d===d;})){msg('Este carimbo já está guardado e será validado quando houver rede.',false);return;}
+  if(fila.length>=20){msg('Tens muitos carimbos por validar. Liga-te à internet para os enviar.',false);return;}
+  var it={t:tok,d:d,ts:Date.now()};
+  if(pos){it.lat=pos.coords.latitude;it.lng=pos.coords.longitude;}
+  if(okLogo(logo))it.lg=logo;
+  fila.push(it);saveFila();
+  msg('Sem rede: o carimbo ficou guardado e será validado quando voltar a internet. ⏳',true);
+  if(!pos&&navigator.geolocation)navigator.geolocation.getCurrentPosition(function(p){it.lat=p.coords.latitude;it.lng=p.coords.longitude;saveFila();},function(){},{enableHighAccuracy:true,timeout:10000,maximumAge:120000});
+}
+function flushFila(){
+  if(filaBusy||!fila.length||!cloud.uid||!sb||!navigator.onLine)return;
+  filaBusy=true;
+  var ok=0,rej=0;
+  function step(){
+    if(!fila.length)return Promise.resolve();
+    var it=fila[0];
+    return sb.rpc('carimbar',{t:it.t,lat:it.lat==null?null:it.lat,lng:it.lng==null?null:it.lng,dia_leitura:it.d}).then(function(r){
+      if(r.error){if(!r.error.code)throw r.error;fila.shift();rej++;saveFila();return step();}
+      var d=Array.isArray(r.data)?r.data[0]:r.data;
+      if(d&&d.estado==='ok'){addStamp({id:d.clube,nome:d.nome,cid:d.cidade,ev:d.evento||'',data:it.d},okLogo(it.lg)?it.lg:null,true);ok++;}else rej++;
+      fila.shift();saveFila();return step();
+    });
+  }
+  step().catch(function(){}).then(function(){
+    filaBusy=false;
+    if(ok||rej)filaNote=(ok?'Validámos '+ok+' carimbo(s) guardado(s) sem rede. ':'')+(rej?rej+' não foi/foram aceite(s): fora de prazo, longe do local ou limite diário.':'');
+    renderFila();
+  });
+}
+$('filaGo').onclick=function(){if(!navigator.onLine){filaNote='Ainda sem internet.';renderFila();return;}filaNote='';flushFila();};
+$('filaX').onclick=function(){filaNote='';renderFila();};
+$('filaList').onclick=function(e){var b=e.target.closest('button');if(!b)return;fila.splice(+b.dataset.i,1);saveFila();};
+window.addEventListener('online',flushFila);
 /* Aviso de versão nova */
 var updAt=0,updHide=false;
 function vnum(s){var m=/^v?(\d+)/.exec(s||'');return m?+m[1]:0;}
@@ -1082,7 +1290,7 @@ function cssv(n){return getComputedStyle(document.documentElement).getPropertyVa
 function rrect(g,x,y,w,h,r){g.beginPath();g.moveTo(x+r,y);g.arcTo(x+w,y,x+w,y+h,r);g.arcTo(x+w,y+h,x,y+h,r);g.arcTo(x,y+h,x,y,r);g.arcTo(x,y,x+w,y,r);g.closePath();}
 function fitTxt(g,t,max,size,weight){var f=size;g.font=weight+' '+f+'px system-ui,-apple-system,sans-serif';while(g.measureText(t).width>max&&f>14){f-=2;g.font=weight+' '+f+'px system-ui,-apple-system,sans-serif';}return t;}
 function pageImage(cb){
-  var PER=9,from=pg*PER,list=st.stamps.slice(from,from+PER),lgs=st.logos||{},need={};
+  var PER=9,from=pg*PER,vi=viewIdx(),fa=fActive(),list=vi.slice(from,from+PER).map(function(i){return st.stamps[i];}),lgs=st.logos||{},need={};
   list.forEach(function(x){if(okLogo(lgs[x.id]))need[x.id]=1;});
   var ids=Object.keys(need),imgs={},left=ids.length;
   function go(){
@@ -1107,6 +1315,7 @@ function pageImage(cb){
       var cx=60+(k%3)*330+150,cy=440+Math.floor(k/3)*330+150,gi=from+k,x=list[k];
       g.textAlign='center';
       if(!x){
+        if(fa)continue;
         g.setLineDash([14,12]);g.lineWidth=4;g.strokeStyle=line;rrect(g,cx-140,cy-140,280,280,28);g.stroke();g.setLineDash([]);
         g.fillStyle=line;g.font='700 80px '+F;g.fillText(String(gi+1),cx,cy+28);continue;
       }
@@ -1130,8 +1339,9 @@ function pageImage(cb){
       }
       g.restore();
     }
-    var nPg=Math.max(10,Math.ceil(st.stamps.length/PER));
-    g.textAlign='center';g.fillStyle=mute;g.font='600 34px '+F;g.fillText('Página '+(pg+1)+' de '+nPg,W/2,1465);
+    var nPg=fa?Math.max(1,Math.ceil(vi.length/PER)):Math.max(10,Math.ceil(st.stamps.length/PER));
+    var pt='Página '+(pg+1)+' de '+nPg+(fa&&fDesc()?' · '+fDesc():'');
+    g.textAlign='center';g.fillStyle=mute;fitTxt(g,pt,980,34,'600');g.fillText(pt,W/2,1465);
     g.font='500 28px '+F;g.fillText('Caderneta Motard · '+new Date().toLocaleDateString('pt-PT'),W/2,1515);
     c.toBlob(cb,'image/png');
   }
@@ -1178,7 +1388,7 @@ function renderAch(){
 loadEvCache();
 boot();
 renderEv();loadEv(true);
-document.addEventListener('visibilitychange',function(){if(!document.hidden){renderEv();loadEv();registarUso();checkUpd();flushErr();}});
+document.addEventListener('visibilitychange',function(){if(!document.hidden){renderEv();loadEv();registarUso();checkUpd();flushErr();flushFila();if(cloud.uid&&Date.now()-(cloud.pulled||0)>3e5)syncCloud(false);}});
 
 /* Instalar como app (ecrã inicial) */
 var inst=null;
