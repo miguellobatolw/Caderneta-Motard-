@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Caderneta Motard · O passaporte digital de carimbos para motards e clubes</title>
+<meta name="description" content="Junta carimbos em concentrações e passeios com um simples QR. Para motards, grátis. Para clubes, eventos com QR, ranking e agenda.">
+<meta name="theme-color" content="#c8341a">
+<style>
+:root{--bg:#f4f1ea;--card:#fffdf8;--ink:#1d1b18;--mute:#6f685d;--acc:#c8341a;--line:#ddd5c5;--stamp:#1f4e8c;--dark:#1d1b18;color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--bg:#15130f;--card:#1f1c17;--ink:#f1ece2;--mute:#a39b8b;--acc:#ff6a4a;--line:#37322a;--stamp:#6fa8ff;--dark:#0e0c09;color-scheme:dark}}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-text-size-adjust:100%}
+a{color:inherit}
+.w{max-width:960px;margin:0 auto;padding:0 20px}
+h1,h2,h3{line-height:1.12;margin:0}
+h1{font-size:clamp(34px,8.5vw,62px);letter-spacing:-.02em;font-weight:800}
+h2{font-size:clamp(26px,5.5vw,38px);letter-spacing:-.01em;font-weight:800}
+h3{font-size:19px}
+p{margin:0}
+.btn{display:inline-block;background:var(--acc);color:#fff;text-decoration:none;font-weight:700;padding:14px 22px;border-radius:999px;border:2px solid var(--acc);font-size:16px;text-align:center}
+.btn.alt{background:transparent;color:var(--ink);border-color:var(--ink)}
+.btn:active{transform:scale(.98)}
+nav{display:flex;justify-content:space-between;align-items:center;padding:16px 0}
+.logo{font-weight:800;letter-spacing:.02em;display:flex;align-items:center;gap:8px;text-decoration:none}
+.logo i{width:26px;height:26px;border-radius:50%;border:3px solid var(--acc);display:inline-block;position:relative}
+.logo i:after{content:"";position:absolute;inset:4px;border-radius:50%;background:var(--acc)}
+nav a.sm{font-size:14px;font-weight:600;text-decoration:none;color:var(--mute)}
+.hero{padding:28px 0 56px;display:grid;gap:36px}
+.hero .lead{font-size:19px;color:var(--mute);margin-top:16px;max-width:34em}
+.hero .acts{display:flex;gap:12px;flex-wrap:wrap;margin-top:24px}
+.hero em{font-style:normal;color:var(--acc)}
+.pass{background:var(--card);border:2px solid var(--line);border-radius:22px;padding:18px;box-shadow:0 18px 40px -22px rgba(0,0,0,.45);transform:rotate(-1.5deg);max-width:420px;width:100%;justify-self:center}
+.pass .top{display:flex;justify-content:space-between;align-items:center;font-weight:800;margin-bottom:12px}
+.pass .top small{color:var(--mute);font-weight:600}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.st{aspect-ratio:1;border-radius:14px;border:2px dashed var(--line);display:flex;align-items:center;justify-content:center;font-size:12px;color:var(--mute);text-align:center;padding:4px}
+.st.on{border:3px solid var(--stamp);color:var(--stamp);font-weight:800;border-style:solid;border-radius:50%;transform:rotate(-8deg);background:color-mix(in srgb,var(--stamp) 8%,transparent)}
+.st.on:nth-child(2){transform:rotate(7deg)}.st.on:nth-child(4){transform:rotate(-3deg)}
+section{padding:56px 0}
+.band{background:var(--dark);color:#f1ece2}
+.band .mute{color:#a39b8b}
+.sub{color:var(--mute);margin-top:10px;max-width:36em}
+.steps{display:grid;gap:14px;margin-top:28px}
+.step{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:20px;display:flex;gap:16px;align-items:flex-start}
+.step b.n{flex:none;width:38px;height:38px;border-radius:50%;background:var(--acc);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800}
+.step p{color:var(--mute);margin-top:4px}
+.two{display:grid;gap:18px;margin-top:28px}
+.box{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:24px}
+.box ul{list-style:none;margin:14px 0 0;padding:0;display:grid;gap:10px}
+.box li{padding-left:28px;position:relative}
+.box li:before{content:"✓";position:absolute;left:0;color:var(--acc);font-weight:800}
+.box li.soon:before{content:"•";color:var(--mute)}
+.box li small{color:var(--mute)}
+.tag{display:inline-block;font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;background:color-mix(in srgb,var(--acc) 14%,transparent);color:var(--acc);padding:4px 10px;border-radius:999px;margin-bottom:10px}
+.plans{display:grid;gap:18px;margin-top:28px}
+.plan{background:#fffdf8;color:#1d1b18;border-radius:22px;padding:26px;border:2px solid transparent}
+.plan.hl{border-color:var(--acc);box-shadow:0 0 0 4px color-mix(in srgb,var(--acc) 25%,transparent)}
+.plan .pr{font-size:34px;font-weight:800;margin:8px 0 2px}
+.plan .pr small{font-size:15px;font-weight:600;color:#6f685d}
+.plan ul{list-style:none;margin:16px 0 20px;padding:0;display:grid;gap:9px}
+.plan li{padding-left:26px;position:relative;font-size:15px}
+.plan li:before{content:"✓";position:absolute;left:0;color:#c8341a;font-weight:800}
+.plan li.soon{color:#6f685d}.plan li.soon:before{content:"•";color:#6f685d}
+.plan .btn{width:100%}
+.note{font-size:13px;color:#a39b8b;margin-top:16px}
+details{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 18px;margin-top:10px}
+summary{cursor:pointer;font-weight:700}
+details p{color:var(--mute);margin-top:8px}
+.cta{text-align:center}
+.cta .acts{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin-top:22px}
+footer{padding:28px 0 40px;color:var(--mute);font-size:14px;text-align:center}
+footer a{margin:0 8px}
+@media(min-width:760px){
+ .hero{grid-template-columns:1.15fr .85fr;align-items:center}
+ .steps{grid-template-columns:repeat(3,1fr)}.step{flex-direction:column}
+ .two,.plans{grid-template-columns:1fr 1fr}
+}
+</style>
+</head>
+<body>
+<div class="w">
+  <nav>
+    <a class="logo" href="#"><i></i>Caderneta Motard</a>
+    <a class="sm" href="#clubes">Para clubes</a>
+  </nav>
+  <header class="hero">
+    <div>
+      <h1>Cada passeio <em>carimbado</em>. Cada clube no mapa.</h1>
+      <p class="lead">O passaporte digital de carimbos para motards. Lê o QR do evento, ganha o carimbo, sobe no ranking e descobre a próxima concentração.</p>
+      <div class="acts">
+        <a class="btn" href="index.html">Abrir a Caderneta</a>
+        <a class="btn alt" href="#clubes">Sou um clube</a>
+      </div>
+    </div>
+    <div class="pass" aria-hidden="true">
+      <div class="top"><span>🏍 A minha caderneta</span><small>4 carimbos</small></div>
+      <div class="grid">
+        <div class="st on">Concentração<br>Norte</div><div class="st on">Passeio<br>da Serra</div><div class="st"></div>
+        <div class="st on">Aniversário<br>do clube</div><div class="st"></div><div class="st on">Magusto<br>Motard</div>
+      </div>
+    </div>
+  </header>
+</div>
+
+<section>
+  <div class="w">
+    <h2>Como funciona</h2>
+    <div class="steps">
+      <div class="step"><b class="n">1</b><div><h3>Chega ao evento</h3><p>O clube mostra o QR do evento no cartão ou no ecrã.</p></div></div>
+      <div class="step"><b class="n">2</b><div><h3>Lê o QR</h3><p>Com a câmara do telemóvel ou na própria app. Funciona mesmo sem rede, valida quando voltares a ter internet.</p></div></div>
+      <div class="step"><b class="n">3</b><div><h3>Junta e partilha</h3><p>O carimbo fica na tua caderneta. Sobe no ranking e partilha a tua página.</p></div></div>
+    </div>
+  </div>
+</section>
+
+<section style="padding-top:0">
+  <div class="w">
+    <div class="two">
+      <div class="box">
+        <span class="tag">Para motards</span>
+        <h3>Grátis, sempre</h3>
+        <ul>
+          <li>Caderneta digital, com as tuas cores e o teu nome</li>
+          <li>Carimbos de todos os clubes num só sítio</li>
+          <li>Ranking de motards e de clubes</li>
+          <li>Agenda de eventos com «Como chegar»</li>
+          <li>Funciona como app no telemóvel, sem lojas</li>
+          <li>Os teus dados são teus: podes guardar uma cópia ou apagar a conta</li>
+        </ul>
+      </div>
+      <div class="box">
+        <span class="tag">Para clubes</span>
+        <h3>Eventos com QR em minutos</h3>
+        <ul>
+          <li>Cria o evento, gera o QR e imprime o cartão</li>
+          <li>O teu logótipo no centro do QR e no carimbo de cada motard</li>
+          <li>Selo de clube verificado</li>
+          <li>Proteção contra carimbos falsos: datas, limite diário e presença no local</li>
+          <li>Os motards veem o teu evento na agenda</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="clubes">
+  <div class="w">
+    <span class="tag">Planos para clubes</span>
+    <h2>Leva o teu clube mais longe</h2>
+    <p class="sub mute">Começa de graça. Passa a Premium quando quiseres mais alcance e mais números sobre os teus eventos.</p>
+    <div class="plans">
+      <div class="plan">
+        <h3>Clube</h3>
+        <div class="pr">Grátis</div><small style="color:#6f685d">para começar</small>
+        <ul>
+          <li>Eventos com QR e cartão para imprimir</li>
+          <li>Logótipo no QR e no carimbo</li>
+          <li>Local do evento e «Como chegar»</li>
+          <li>Selo de clube verificado</li>
+          <li>Presença na agenda e no ranking</li>
+        </ul>
+        <a class="btn alt" style="color:#1d1b18;border-color:#1d1b18" href="caderneta-clubes.html">Criar conta de clube</a>
+      </div>
+      <div class="plan hl">
+        <span class="tag">Em preparação</span>
+        <h3>Clube Premium</h3>
+        <div class="pr" id="preco">—</div><small style="color:#6f685d" id="precoNota">preço de lançamento</small>
+        <ul>
+          <li class="soon">Evento em destaque no topo da agenda <small>(em breve)</small></li>
+          <li class="soon">Estatísticas e lista de presenças em CSV <small>(em breve)</small></li>
+          <li class="soon">Mais eventos por mês <small>(em breve)</small></li>
+          <li class="soon">Apoio prioritário <small>(em breve)</small></li>
+        </ul>
+        <a class="btn" id="premiumBtn" href="#">Quero saber mais</a>
+      </div>
+    </div>
+    <p class="note">Os recursos Premium estão a ser construídos. Os clubes que se juntarem agora ajudam a definir o que vem primeiro.</p>
+  </div>
+</section>
+
+<section>
+  <div class="w">
+    <h2>Perguntas frequentes</h2>
+    <details><summary>Preciso de instalar alguma coisa?</summary><p>Não passa por lojas de apps. Abres a Caderneta no browser e podes adicioná-la ao ecrã inicial, como uma app normal.</p></details>
+    <details><summary>E se não tiver rede no evento?</summary><p>Podes ler o QR na mesma. O carimbo fica em espera e é validado quando o telemóvel voltar a ter internet.</p></details>
+    <details><summary>Posso usar sem criar conta?</summary><p>Sim, mas os carimbos ficam só nesse telemóvel e não contam para o ranking. Com conta, a caderneta fica guardada na nuvem e podes trocar de telemóvel sem perder nada.</p></details>
+    <details><summary>Como sei que o carimbo é verdadeiro?</summary><p>Cada QR só vale entre as datas do evento, há um limite de eventos por dia e o clube pode exigir que estejas no local.</p></details>
+    <details><summary>Os meus dados estão seguros?</summary><p>Guardamos só o necessário: o teu email, o nome que escreves e os teus carimbos. Não vendemos dados e podes apagar tudo em «Conta e privacidade».</p></details>
+    <details><summary>Quanto custa para um clube?</summary><p>Criar eventos e QR é grátis. O plano Premium, com destaque e estatísticas, está em preparação.</p></details>
+  </div>
+</section>
+
+<section style="padding-top:0">
+  <div class="w cta">
+    <h2>Pronto para o primeiro carimbo?</h2>
+    <p class="sub" style="margin-left:auto;margin-right:auto">Abre a Caderneta e junta o teu primeiro carimbo no próximo evento.</p>
+    <div class="acts">
+      <a class="btn" href="index.html">Abrir a Caderneta</a>
+      <a class="btn alt" href="caderneta-clubes.html">Área do clube</a>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <a href="index.html">Caderneta</a>·<a href="caderneta-clubes.html">Clubes</a>·<a href="#" id="contacto">Contacto</a>
+  <div style="margin-top:10px">© <span id="ano"></span> Caderneta Motard</div>
+</footer>
+
+<script>
+/* Edita aqui: contacto e preço do plano Premium (deixa o preço vazio enquanto não estiver definido) */
+var CONFIG={email:'cadernetamotardaap@gmail.com',premiumPreco:'',premiumPeriodo:'/mês'};
+(function(){
+  var mail='mailto:'+CONFIG.email;
+  document.getElementById('ano').textContent=new Date().getFullYear();
+  document.getElementById('contacto').href=mail;
+  document.getElementById('premiumBtn').href=mail+'?subject='+encodeURIComponent('Plano Premium para clubes');
+  var p=document.getElementById('preco');
+  if(CONFIG.premiumPreco){p.innerHTML=CONFIG.premiumPreco+' <small>'+CONFIG.premiumPeriodo+'</small>';}
+  else{p.textContent='Brevemente';document.getElementById('precoNota').textContent='fala connosco para condições de lançamento';}
+})();
+</script>
+</body>
+</html>

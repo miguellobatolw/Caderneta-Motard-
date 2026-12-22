@@ -122,7 +122,7 @@ button.link{background:transparent;color:var(--mute);padding:6px 0;text-decorati
 .ach small{display:block;color:var(--mute);font-size:11px;margin-top:2px}
 .ach.lock .ai{filter:grayscale(1);opacity:.35}
 .ach.lock b{color:var(--mute)}
-.ach.done{border-color:var(--acc)}
+.ach.done{border-color:var(--acc);cursor:pointer}
 .upd{position:fixed;left:8px;right:8px;bottom:calc(58px + env(safe-area-inset-bottom,0px));max-width:544px;margin:auto;z-index:55;background:var(--acc);color:var(--on-acc,#fff);border-radius:12px;padding:10px 12px;display:flex;align-items:center;gap:8px;box-shadow:0 4px 16px rgba(0,0,0,.3);font-size:14px}
 .upd.hide{display:none}
 .upd span{flex:1}
@@ -167,13 +167,15 @@ button.link{background:transparent;color:var(--mute);padding:6px 0;text-decorati
   <div class="card hide" id="evCard">
     <b>Próximos eventos</b>
     <div id="evBox"></div>
+    <div class="row"><button class="alt sm" id="agBtn" type="button">📅 Ver agenda completa</button></div>
   </div>
   <div class="card">
-    <div class="row" style="margin:0 0 8px;align-items:center"><button class="alt sm" id="fTog" type="button">🔎 Filtrar</button><span class="sub" id="fCt"></span></div>
+    <div class="row" style="margin:0 0 8px;align-items:center"><button class="alt sm" id="fTog" type="button">🔎 Filtrar</button><button class="alt sm" id="pcBtn" type="button">📋 Por clube</button><span class="sub" id="fCt"></span></div>
     <div class="hide" id="fBox" style="margin-bottom:10px">
       <input id="fQ" type="search" placeholder="Pesquisar clube, cidade ou evento" autocomplete="off" aria-label="Pesquisar carimbos">
       <label for="fClube">Clube</label><select id="fClube"></select>
       <label for="fCid">Localidade</label><select id="fCid"></select>
+      <div id="fDistW" class="hide"><label for="fDist">Distrito</label><select id="fDist"></select></div>
       <div class="row" style="margin-top:0"><div style="flex:1;min-width:120px"><label for="fAno">Ano</label><select id="fAno"></select></div><div style="flex:1;min-width:120px"><label for="fMes">Mês</label><select id="fMes"></select></div></div>
       <label for="fOrd">Ordenar</label><select id="fOrd"></select>
       <div class="row"><button class="alt sm" id="fClr" type="button">Limpar filtros</button></div>
@@ -297,7 +299,7 @@ var SUPABASE_ANON_KEY="sb_publishable_Nm2_mXpKYR9zASGtCCrvXQ_zY0oP9Pj";
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script>
 (function(){
-var APP_VERSION='v33';
+var APP_VERSION='v38';
 /* Registo de erros (curtos, sem dados pessoais): no máximo 5 por sessão, sem repetir */
 var errQ=[],errSeen={},errN=0;
 function logErr(msg,where){
@@ -350,12 +352,13 @@ var lastId=null,pg=null;
 /* Filtros dos carimbos */
 var MESES=['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
 var ORDS=[['cad','Ordem da caderneta'],['rec','Mais recentes'],['ant','Mais antigos'],['az','Clube A-Z']];
-var flt={q:'',clube:'',cid:'',ano:'',mes:'',ord:'cad'};
-function fReset(){flt={q:'',clube:'',cid:'',ano:'',mes:'',ord:'cad'};$('fQ').value='';}
-function fActive(){return !!(flt.q||flt.clube||flt.cid||flt.ano||flt.mes||flt.ord!=='cad');}
+var flt={q:'',clube:'',cid:'',dist:'',ano:'',mes:'',ord:'cad'};
+function fReset(){flt={q:'',clube:'',cid:'',dist:'',ano:'',mes:'',ord:'cad'};$('fQ').value='';}
+function fActive(){return !!(flt.q||flt.clube||flt.cid||flt.dist||flt.ano||flt.mes||flt.ord!=='cad');}
 function fMatch(x){
   if(flt.clube&&x.id!==flt.clube)return false;
   if(flt.cid&&String(x.cid).toLowerCase()!==flt.cid)return false;
+  if(flt.dist&&((st.dist||{})[x.id]||'')!==flt.dist)return false;
   if(flt.ano&&x.data.slice(0,4)!==flt.ano)return false;
   if(flt.mes&&x.data.slice(5,7)!==flt.mes)return false;
   if(flt.q&&normT(x.nome+' '+x.cid+' '+(x.ev||'')).indexOf(normT(flt.q))<0)return false;
@@ -373,6 +376,7 @@ function fDesc(){
   var p=[],f;
   if(flt.clube){f=st.stamps.filter(function(x){return x.id===flt.clube;})[0];if(f)p.push(f.nome);}
   if(flt.cid){f=st.stamps.filter(function(x){return String(x.cid).toLowerCase()===flt.cid;})[0];p.push(f?f.cid:flt.cid);}
+  if(flt.dist)p.push(flt.dist);
   if(flt.ano||flt.mes)p.push(((flt.mes?MESES[+flt.mes-1]+' ':'')+(flt.ano||'')).trim());
   if(flt.q)p.push('“'+flt.q+'”');
   return p.join(' · ');
@@ -385,10 +389,13 @@ function renderFlt(){
   st.stamps.forEach(function(x){cl[x.id]=x.nome;var k=String(x.cid).toLowerCase();if(!ci[k])ci[k]=x.cid;an[x.data.slice(0,4)]=1;});
   if(flt.clube&&!cl[flt.clube])flt.clube='';
   if(flt.cid&&!ci[flt.cid])flt.cid='';
+  var di={};st.stamps.forEach(function(x){var d=(st.dist||{})[x.id];if(d)di[d]=d;});
+  if(flt.dist&&!di[flt.dist])flt.dist='';
   if(flt.ano&&!an[flt.ano])flt.ano='';
   var byName=function(o){return Object.keys(o).sort(function(a,b){return normT(o[a]).localeCompare(normT(o[b]));}).map(function(k){return [k,o[k]];});};
   fOpts($('fClube'),byName(cl),flt.clube,'Todos os clubes');
   fOpts($('fCid'),byName(ci),flt.cid,'Todas as localidades');
+  fOpts($('fDist'),byName(di),flt.dist,'Todos os distritos');$('fDistW').classList.toggle('hide',!Object.keys(di).length);
   fOpts($('fAno'),Object.keys(an).sort().reverse().map(function(y){return [y,y];}),flt.ano,'Todos');
   fOpts($('fMes'),MESES.map(function(m,i){return [String(i+1).padStart(2,'0'),m];}),flt.mes,'Todos');
   $('fOrd').innerHTML=ORDS.map(function(o){return '<option value="'+o[0]+'"'+(o[0]===flt.ord?' selected':'')+'>'+o[1]+'</option>';}).join('');
@@ -398,6 +405,7 @@ $('fTog').onclick=function(){$('fBox').classList.toggle('hide');};
 $('fQ').oninput=function(){flt.q=this.value.trim();pg=0;render();};
 $('fClube').onchange=function(){flt.clube=this.value;pg=0;render();};
 $('fCid').onchange=function(){flt.cid=this.value;pg=0;render();};
+$('fDist').onchange=function(){flt.dist=this.value;pg=0;render();};
 $('fAno').onchange=function(){flt.ano=this.value;pg=0;render();};
 $('fMes').onchange=function(){flt.mes=this.value;pg=0;render();};
 $('fOrd').onchange=function(){flt.ord=this.value;pg=0;render();};
@@ -438,7 +446,7 @@ function render(){
   $('pgInfo').textContent='Página '+(pg+1)+' de '+nPg;
   $('pgPrev').disabled=pg<=0;$('pgNext').disabled=pg>=nPg-1;
   $('grid').innerHTML=h;
-  renderAch();renderFila();fetchLogos();
+  renderAch();renderFila();fetchLogos();fetchDist();
 }
 /* Detalhe do carimbo */
 var dlgEl=null;
@@ -1146,6 +1154,33 @@ function fetchLogos(){
     },function(){delete logoTry[id];});
   });
 }
+var distTry={};
+function fetchDist(){
+  if(!sb)return;
+  if(!st.dist||typeof st.dist!=='object')st.dist={};
+  var ids=[];
+  st.stamps.forEach(function(x){if(!st.dist[x.id]&&!distTry[x.id]&&ids.indexOf(x.id)<0)ids.push(x.id);});
+  ids.slice(0,12).forEach(function(id){
+    distTry[id]=1;
+    sb.rpc('distrito_clube',{c:id}).then(function(r){
+      if(r.error||typeof r.data!=='string'||!r.data||r.data.length>30)return;
+      st.dist[id]=r.data;saveLocal();render();
+    },function(){delete distTry[id];});
+  });
+}
+/* Vista «Por clube» */
+$('pcBtn').onclick=function(){
+  var g={};
+  st.stamps.forEach(function(x){var o=g[x.id]||(g[x.id]={id:x.id,nome:x.nome,cid:x.cid,n:0,u:''});o.n++;if(x.data>o.u)o.u=x.data;});
+  var l=Object.keys(g).map(function(k){return g[k];}).sort(function(a,b){return b.n-a.n||normT(a.nome).localeCompare(normT(b.nome));});
+  var el=mkDlg('<b>Carimbos por clube</b>'+(l.length?l.map(function(o){var d=(st.dist||{})[o.id];
+    return '<button class="alt" data-id="'+esc(o.id)+'" style="display:block;width:100%;text-align:left;margin-top:8px"><b>'+esc(o.nome)+'</b><br><small>'+esc(o.cid)+(d?' · '+esc(d):'')+' · '+o.n+' carimbo(s) · último em '+fmt(o.u)+'</small></button>';}).join(''):'<small class="hint">Ainda não tens carimbos.</small>')+'<div class="row"><button id="pcOk">Fechar</button></div>');
+  el.onclick=function(e){
+    var b=e.target.closest('button');if(!b)return;
+    if(b.id==='pcOk'){el.remove();return;}
+    if(b.dataset.id){fReset();flt.clube=b.dataset.id;pg=0;el.remove();render();$('fBox').classList.remove('hide');}
+  };
+};
 /* Fila offline: carimbos lidos sem rede, validados quando voltar a internet */
 var fila=[],filaNote='',filaBusy=false;
 function filaKey(){return 'caderneta-fila-'+(cloud.uid||'');}
@@ -1223,28 +1258,79 @@ setTimeout(checkUpd,4000);
 var EVKEY='caderneta-eventos',evs=[],evAt=0;
 function loadEvCache(){
   try{var a=JSON.parse(localStorage.getItem(EVKEY)||'[]');
-    if(Array.isArray(a))evs=a.filter(function(e){return e&&/^\d{4}-\d{2}-\d{2}$/.test(e.inicio)&&/^\d{4}-\d{2}-\d{2}$/.test(e.fim);});}catch(e){evs=[];}
+    if(Array.isArray(a))evs=a.filter(function(e){return e&&/^\d{4}-\d{2}-\d{2}$/.test(e.inicio)&&/^\d{4}-\d{2}-\d{2}$/.test(e.fim);});evs.forEach(function(e){e.novo=false;});}catch(e){evs=[];}
 }
 function dayDiff(a,b){var x=a.split('-'),y=b.split('-');return Math.round((Date.UTC(+y[0],+y[1]-1,+y[2])-Date.UTC(+x[0],+x[1]-1,+x[2]))/864e5);}
 function normT(t){return String(t||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').trim();}
+var SEENKEY='caderneta-ev-vistos';
+function evKey(e){return e.clube+'|'+e.evento+'|'+e.inicio;}
+function saveSeen(){var o={};evs.forEach(function(e){o[evKey(e)]=1;});try{localStorage.setItem(SEENKEY,JSON.stringify(o));}catch(x){}}
+function markNovos(){
+  var seen=null;try{var r=JSON.parse(localStorage.getItem(SEENKEY));if(r&&typeof r==='object'&&!Array.isArray(r))seen=r;}catch(x){}
+  evs.forEach(function(e){e.novo=!!seen&&!seen[evKey(e)];});
+  if(!seen)saveSeen();
+}
+function byIni(a,b){return a.inicio<b.inicio?-1:a.inicio>b.inicio?1:0;}
+function pickCard(all){
+  var f=all.filter(function(e){return e.dest;}).slice(0,2),r=all.filter(function(e){return f.indexOf(e)<0;}).slice(0,4-f.length);
+  return f.concat(r).sort(byIni);
+}
 function renderEv(){
   var h=today(),mine=normT(st.clube);
-  var list=evs.filter(function(e){return e.fim>=h;}).sort(function(a,b){return a.inicio<b.inicio?-1:a.inicio>b.inicio?1:0;}).slice(0,4);
+  var list=pickCard(evs.filter(function(e){return e.fim>=h;}).sort(byIni));
   $('evCard').classList.toggle('hide',!list.length);
+  var nn=evs.filter(function(e){return e.novo&&e.fim>=h;}).length;
+  $('agBtn').textContent='📅 Ver agenda completa'+(nn?' ('+nn+' '+(nn>1?'novos':'novo')+')':'');
   $('evBox').innerHTML=list.map(function(e){
     var d=dayDiff(h,e.inicio),cd;
     if(d>1)cd='faltam '+d+' dias';else if(d===1)cd='amanhã';else if(d===0)cd='hoje';else cd=(e.fim===h)?'último dia':'a decorrer';
     var own=mine&&normT(e.clube)===mine;
-    return '<div class="evi"><div><b>'+esc(e.evento)+'</b><small>'+(own?'<span class="evown">★ O teu clube</span> · ':'')+esc(e.clube)+' · '+esc(e.cidade)+' · '+fmt(e.inicio)+(e.fim!==e.inicio?' a '+fmt(e.fim):'')+'</small></div><div class="evcd">'+cd+'</div></div>';
+    return '<div class="evi"><div><b>'+esc(e.evento)+'</b><small>'+(e.novo?'<span class="evown">🆕 Novo</span> · ':'')+(e.dest?'<span class="evown">⭐ Em destaque</span> · ':'')+(own?'<span class="evown">★ O teu clube</span> · ':'')+esc(e.clube)+' · '+esc(e.cidade)+' · '+fmt(e.inicio)+(e.fim!==e.inicio?' a '+fmt(e.fim):'')+'</small></div><div class="evcd">'+cd+'</div></div>';
   }).join('');
 }
+function numC(v){v=(v===null||v===undefined||v==='')?NaN:Number(v);return isFinite(v)?v:null;}
+function mapUrl(e){
+  var la=numC(e.lat),lo=numC(e.lng);
+  if(la!==null&&lo!==null&&Math.abs(la)<=90&&Math.abs(lo)<=180)return 'https://www.google.com/maps/dir/?api=1&destination='+la+','+lo;
+  return 'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(e.clube+' '+e.cidade);
+}
+var MESES_C=['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
+function openAgenda(){
+  var h=today(),all=evs.filter(function(e){return e.fim>=h;}).sort(function(a,b){return a.inicio<b.inicio?-1:a.inicio>b.inicio?1:0;});
+  var nv={};evs.forEach(function(e){if(e.novo)nv[evKey(e)]=1;});
+  var el=mkDlg('<b>Agenda de eventos</b><input id="agQ" type="search" placeholder="Pesquisar clube, cidade ou evento" autocomplete="off" style="margin-top:8px"><div id="agL"></div><div class="row"><button id="agOk">Fechar</button></div>');
+  function draw(){
+    var q=normT(el.querySelector('#agQ').value),last='',out='';
+    var l=all.filter(function(e){return !q||normT(e.evento+' '+e.clube+' '+e.cidade).indexOf(q)>=0;});
+    if(!l.length){el.querySelector('#agL').innerHTML='<small class="hint">'+(all.length?'Nada encontrado.':'Sem eventos marcados.')+'</small>';return;}
+    function item(e,star){
+      var exact=numC(e.lat)!==null&&numC(e.lng)!==null;
+      return '<div class="evi"><div><b>'+(nv[evKey(e)]?'🆕 ':'')+(star?'⭐ ':'')+esc(e.evento)+'</b><small>'+esc(e.clube)+' · '+esc(e.cidade)+' · '+fmt(e.inicio)+(e.fim!==e.inicio?' a '+fmt(e.fim):'')+'</small></div><a href="'+esc(mapUrl(e))+'" target="_blank" rel="noopener" class="evcd" style="text-decoration:none">'+(exact?'📍 Como chegar':'🗺 Ver cidade')+'</a></div>';
+    }
+    var fd2=l.filter(function(e){return e.dest;});
+    if(fd2.length){out+='<div class="sub" style="margin:12px 0 2px;font-weight:700">⭐ Em destaque</div>'+fd2.map(function(e){return item(e,false);}).join('');}
+    l.forEach(function(e){
+      var m=e.inicio<h?h:e.inicio,k=m.slice(0,7);
+      if(k!==last){last=k;out+='<div class="sub" style="margin:12px 0 2px;font-weight:700">'+MESES_C[+k.slice(5,7)-1]+' '+k.slice(0,4)+'</div>';}
+      out+=item(e,e.dest);
+    });
+    el.querySelector('#agL').innerHTML=out;
+  }
+  el.querySelector('#agQ').oninput=draw;el.querySelector('#agOk').onclick=function(){el.remove();};draw();
+  evs.forEach(function(e){e.novo=false;});saveSeen();renderEv();
+}
+$('agBtn').onclick=openAgenda;
 function loadEv(force){
   if(!sb)return;
   if(!force&&Date.now()-evAt<6e5)return;
   evAt=Date.now();
-  sb.rpc('proximos_eventos').then(function(r){
+  sb.rpc('agenda_eventos').then(function(r){
+    if(r.error)return sb.rpc('proximos_eventos');
+    return r;
+  }).then(function(r){
     if(r.error)throw r.error;
-    evs=(r.data||[]).map(function(e){return {clube:e.clube,cidade:e.cidade,evento:e.evento,inicio:e.inicio,fim:e.fim};});
+    evs=(r.data||[]).map(function(e){return {clube:e.clube,cidade:e.cidade,evento:e.evento,inicio:e.inicio,fim:e.fim,lat:numC(e.lat),lng:numC(e.lng),dest:!!e.destaque};});
+    markNovos();
     try{localStorage.setItem(EVKEY,JSON.stringify(evs));}catch(e){}
     renderEv();
   }).catch(function(){evAt=0;});
@@ -1380,10 +1466,38 @@ function renderAch(){
   var a=achStats(),n=0;
   $('achBox').innerHTML=ACH.map(function(x){
     var ok=a[x.v]>=x.g;if(ok)n++;
-    return '<div class="ach '+(ok?'done':'lock')+'" title="'+esc(x.d)+'"><span class="ai">'+x.ic+'</span><b>'+esc(x.nome)+'</b><small>'+(ok?esc(x.d):Math.min(a[x.v],x.g)+' / '+x.g)+'</small></div>';
+    return '<div class="ach '+(ok?'done':'lock')+'" data-id="'+x.id+'" title="'+esc(x.d)+'"><span class="ai">'+x.ic+'</span><b>'+esc(x.nome)+'</b><small>'+(ok?esc(x.d):Math.min(a[x.v],x.g)+' / '+x.g)+'</small></div>';
   }).join('');
-  $('achCt').textContent=n+' de '+ACH.length;
+  $('achCt').textContent=n+' de '+ACH.length+(n?' · toca numa para partilhar':'');
 }
+function achImage(x,cb){
+  var W=1080,H=1080,c=document.createElement('canvas');c.width=W;c.height=H;
+  var g=c.getContext('2d'),F='system-ui,-apple-system,sans-serif';
+  var bg=cssv('--bg'),card=cssv('--card'),ink=cssv('--ink'),mute=cssv('--mute'),acc=cssv('--acc'),stp=cssv('--stamp');
+  g.fillStyle=bg;g.fillRect(0,0,W,H);
+  rrect(g,60,60,W-120,H-120,48);g.fillStyle=card;g.fill();g.lineWidth=6;g.strokeStyle=acc;g.stroke();
+  g.textAlign='center';g.textBaseline='middle';
+  g.save();g.translate(W/2,400);g.rotate(-0.12);
+  g.beginPath();g.arc(0,0,210,0,Math.PI*2);g.lineWidth=14;g.strokeStyle=stp;g.stroke();
+  g.beginPath();g.arc(0,0,184,0,Math.PI*2);g.lineWidth=4;g.stroke();
+  g.font='210px system-ui,-apple-system,"Apple Color Emoji","Segoe UI Emoji",sans-serif';g.fillStyle=ink;g.fillText(x.ic,0,14);g.restore();
+  g.fillStyle=ink;fitTxt(g,x.nome,W-220,92,'800');g.fillText(x.nome,W/2,720);
+  g.fillStyle=mute;fitTxt(g,x.d,W-220,44,'500');g.fillText(x.d,W/2,800);
+  var a=achStats(),who=st.nome?('Caderneta de '+st.nome):'Caderneta Motard';
+  g.fillStyle=acc;fitTxt(g,who,W-220,46,'700');g.fillText(who,W/2,900);
+  g.fillStyle=mute;g.font='500 34px '+F;g.fillText(a.n+' carimbo'+(a.n===1?'':'s')+' · '+a.c+' clube'+(a.c===1?'':'s')+' · Caderneta Motard',W/2,968);
+  c.toBlob(function(b){cb(b,c.toDataURL('image/png'));},'image/png');
+}
+$('achBox').onclick=function(e){
+  var d=e.target.closest('.ach.done');if(!d||!ACH)return;
+  var x=ACH.filter(function(y){return y.id===d.dataset.id;})[0];if(!x)return;
+  achImage(x,function(blob,url){
+    if(!blob)return;
+    var el=mkDlg('<b>Partilhar conquista</b><img src="'+url+'" alt="'+esc(x.nome)+'" style="width:100%;border-radius:12px;margin-top:8px"><div class="row"><button id="acSh">Partilhar</button><button class="alt" id="acX">Fechar</button></div>');
+    el.querySelector('#acX').onclick=function(){el.remove();};
+    el.querySelector('#acSh').onclick=function(){var n='conquista-'+x.id+'.png';if(!shareBlob(blob,n))saveBlob(blob,n,false);};
+  });
+};
 
 loadEvCache();
 boot();

@@ -83,14 +83,15 @@ button.link{background:transparent;color:var(--mute);padding:6px 0;text-decorati
 .evi{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--line)}
 .evi small{display:block;color:var(--mute);margin-top:2px}
 .evi .rkn{flex:1;min-width:0}
-.evi .acts{display:flex;gap:6px;flex:none}
+.evi .acts{display:flex;gap:6px;flex:none;flex-wrap:wrap;justify-content:flex-end;max-width:160px}
 #box{margin-top:6px}
 #q{margin:4px 0 6px}
 .dlg{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.62);display:flex;align-items:center;justify-content:center;padding:20px}
 .dlg .box{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:20px;padding:22px 20px;width:100%;max-width:360px}
 .dlg .row{margin-top:14px;justify-content:flex-end}
 .ok-t{color:var(--acc);font-weight:600}
-#tabs button{font-size:13px;padding:10px 2px}
+#tabs{flex-wrap:wrap}
+#tabs button{font-size:13px;padding:10px 2px;flex:1 0 30%}
 .chips{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 2px}
 .chips button.on{background:var(--acc);color:var(--on-acc,#fff);border-color:var(--acc)}
 .evcd{font-weight:700;color:var(--acc);white-space:nowrap;text-align:right}
@@ -115,7 +116,7 @@ button.link{background:transparent;color:var(--mute);padding:6px 0;text-decorati
 </section>
 <section id="vApp" class="hide">
   <div class="card">
-    <div class="tabs" id="tabs"><button data-t="res" class="on">Resumo</button><button data-t="clu">Clubes</button><button data-t="eve">Eventos</button><button data-t="mot">Motards</button><button data-t="uso">Utilizadores</button></div>
+    <div class="tabs" id="tabs"><button data-t="res" class="on">Resumo</button><button data-t="clu">Clubes</button><button data-t="eve">Eventos</button><button data-t="mot">Motards</button><button data-t="uso">Utilizadores</button><button data-t="err">Erros</button><button data-t="log">Registo</button></div>
     <input id="q" class="hide" placeholder="Pesquisar…" autocomplete="off">
     <div class="chips hide" id="chips"></div>
     <div id="box"></div>
@@ -134,7 +135,7 @@ function $(id){return document.getElementById(id);}
 function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
 function fd(i){var a=String(i).split('-');return a[2]+'/'+a[1]+'/'+a[0];}
 function nz(t){return String(t||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');}
-var sb=null,tab='res',data={clu:[],eve:[],mot:[],uso:[]};
+var sb=null,tab='res',data={clu:[],eve:[],mot:[],uso:[],err:[]};
 function lMsg(t){var m=$('lMsg');m.className=t?'msg err':'msg';m.textContent=t||'';}
 function msg(t,good){var m=$('msg');m.className=t?('msg '+(good?'ok':'err')):'msg';m.textContent=t||'';}
 function view(v){$('vLogin').classList.toggle('hide',v!=='login');$('vApp').classList.toggle('hide',v!=='app');
@@ -182,14 +183,37 @@ function setTab(t){
 }
 $('tabs').onclick=function(e){var b=e.target.closest('button');if(b)setTab(b.dataset.t);};
 $('q').oninput=draw;
+function pendBadge(list){
+  var n=list.filter(function(c){return !c.verificado;}).length;
+  var b=$('tabs').querySelector('[data-t="clu"]');if(b)b.textContent=n?'Clubes ('+n+')':'Clubes';
+  return n;
+}
 function load(){
   $('box').innerHTML='<small class="hint">A carregar…</small>';
-  var fn={res:'admin_resumo',clu:'admin_clubes',eve:'admin_eventos',mot:'admin_motards',uso:'admin_utilizadores'}[tab],t=tab;
+  var fn={res:'admin_resumo',clu:'admin_clubes',eve:'admin_eventos',mot:'admin_motards',uso:'admin_utilizadores',err:'admin_erros',log:'admin_registo'}[tab],t=tab;
   sb.rpc(fn).then(function(r){
     if(r.error)throw r.error;
     if(t!==tab)return;
-    if(t==='res')return resumo(r.data);
-    data[t]=r.data||[];draw();
+    if(t==='res'){
+      resumo(r.data);
+      return sb.rpc('admin_clubes').then(function(q){
+        if(q.error||!q.data)return;
+        var n=pendBadge(q.data);
+        if(t!==tab||!n)return;
+        $('box').insertAdjacentHTML('afterbegin','<div class="card" style="border:2px solid var(--acc);margin:8px 0"><b>⚠ '+n+' clube(s) por verificar</b><small class="hint">'+q.data.filter(function(c){return !c.verificado;}).slice(0,5).map(function(c){return esc(c.nome)+' · '+esc(c.cidade);}).join('<br>')+(n>5?'<br>…':'')+'</small><div class="row"><button id="pdGo" type="button">Ver clubes</button></div></div>');
+        $('pdGo').onclick=function(){setTab('clu');};
+      },function(){});
+    }
+    data[t]=r.data||[];
+    if(t==='clu'){
+      pendBadge(data.clu);
+      return sb.rpc('admin_planos').then(function(q){
+        var m={};(q.data||[]).forEach(function(x){m[x.user_id]=x.plano;});
+        data.clu.forEach(function(c){c.plano=m[c.user_id]||'gratis';});
+        if(t===tab)draw();
+      },function(){if(t===tab)draw();});
+    }
+    draw();
   }).catch(function(e){$('box').innerHTML='';msg('Erro: '+(e&&e.message||'não foi possível carregar.'));});
 }
 function resumo(d){
@@ -202,10 +226,16 @@ function draw(){
   var q=nz($('q').value),h='';
   if(tab==='clu'){
     var a=data.clu.filter(function(c){return !q||nz(c.nome+' '+c.cidade+' '+c.email).indexOf(q)>=0;});
-    h=a.map(function(c){return '<div class="evi"><div class="rkn"><b>'+esc(c.nome)+' · '+esc(c.cidade)+'</b><small>'+esc(c.email||'sem email')+' · '+c.eventos+' evento(s) · '+c.carimbos+' carimbo(s)</small></div><div class="acts"><button class="alt sm" data-a="ec" data-id="'+c.user_id+'">Editar</button><button class="alt sm" data-a="dc" data-id="'+c.user_id+'">Apagar</button></div></div>';}).join('');
+    h=a.map(function(c){return '<div class="evi"><div class="rkn"><b>'+esc(c.nome)+' · '+esc(c.cidade)+'</b><small>'+(c.verificado?'<span class="ok-t">✓ Verificado</span>':'⚠ Por verificar')+(c.plano==='premium'?' · ★ Premium':'')+' · '+esc(c.email||'sem email')+' · '+c.eventos+' evento(s) · '+c.carimbos+' carimbo(s)</small></div><div class="acts"><button class="alt sm" data-a="vc" data-id="'+c.user_id+'">'+(c.verificado?'Retirar selo':'Verificar')+'</button><button class="alt sm" data-a="pl" data-id="'+c.user_id+'">'+(c.plano==='premium'?'Passar a Grátis':'Passar a Premium')+'</button><button class="alt sm" data-a="ec" data-id="'+c.user_id+'">Editar</button><button class="alt sm" data-a="dc" data-id="'+c.user_id+'">Apagar</button></div></div>';}).join('');
   }else if(tab==='eve'){
     var b=data.eve.filter(function(e){return !q||nz(e.nome+' '+e.clube+' '+e.cidade).indexOf(q)>=0;});
     h=b.map(function(e){return '<div class="evi"><div class="rkn"><b>'+esc(e.nome)+'</b><small>'+esc(e.clube)+' · '+esc(e.cidade)+' · '+fd(e.inicio)+(e.fim!==e.inicio?' a '+fd(e.fim):'')+' · '+e.carimbos+' carimbo(s)</small></div><div class="acts"><button class="alt sm" data-a="de" data-id="'+e.id+'">Apagar</button></div></div>';}).join('');
+  }else if(tab==='err'){
+    var er=data.err.filter(function(x){return !q||nz(x.msg+' '+(x.onde||'')).indexOf(q)>=0;});
+    h=(er.length?'<div class="row" style="margin:0 0 4px"><button class="alt sm" data-a="le">Apagar todos</button></div>':'')+er.map(function(x){return '<div class="evi"><div class="rkn"><b style="white-space:normal;word-break:break-word">'+esc(x.msg)+'</b><small style="word-break:break-all">'+esc(x.onde||'')+'</small><small>'+esc(x.versoes||'')+' · '+x.contas+' conta(s) · '+ago(x.ultimo)+'</small></div><div class="evcd">'+x.vezes+'<small>vezes</small></div></div>';}).join('');
+  }else if(tab==='log'){
+    var lg=data.log.filter(function(x){return !q||nz(x.acao+' '+(x.alvo||'')+' '+(x.detalhe||'')+' '+(x.admin_email||'')).indexOf(q)>=0;});
+    h=lg.map(function(x){return '<div class="evi"><div class="rkn"><b style="white-space:normal">'+esc(x.acao)+(x.alvo?' · '+esc(x.alvo):'')+'</b><small style="white-space:normal">'+(x.detalhe?esc(x.detalhe)+' · ':'')+esc(x.admin_email||'?')+' · '+esc(new Date(x.quando).toLocaleString('pt-PT'))+'</small></div></div>';}).join('')+(lg.length?'<small class="hint">Últimas 200 ações. Apagar um clube regista também cada evento que ele tinha.</small>':'');
   }else if(tab==='mot'){
     var m=data.mot.filter(function(x){return !q||nz(x.nome+' '+(x.clube||'')+' '+(x.email||'')).indexOf(q)>=0;});
     h=m.map(function(x){return '<div class="evi"><div class="rkn"><b>'+esc(x.nome)+'</b><small>'+(x.clube?esc(x.clube)+' · ':'')+esc(x.email||'sem email')+' · '+x.clubes+' clube(s) · '+(x.ranking?'<span class="ok-t">no ranking</span>':'fora do ranking')+'</small></div><div class="evcd">'+x.carimbos+'<small>carimbos</small></div></div>';}).join('');
@@ -273,6 +303,15 @@ $('box').onclick=function(e){
     var n=prompt('Nome do clube',c.nome);if(n===null)return;
     var ci=prompt('Cidade',c.cidade);if(ci===null)return;
     act('admin_editar_clube',{u:id,n:n.trim(),c:ci.trim()},'Clube atualizado.');
+  }else if(a==='pl'){
+    var z=data.clu.filter(function(x){return x.user_id===id;})[0];if(!z)return;
+    var np=z.plano==='premium'?'gratis':'premium';
+    ask('Mudar "'+z.nome+'" para o plano '+(np==='premium'?'Premium':'Grátis')+'?').then(function(y){if(y)act('admin_plano_clube',{u:id,p:np},'Plano atualizado.');});
+  }else if(a==='le'){
+    ask('Apagar todos os erros registados?').then(function(y){if(y)act('admin_limpar_erros',{},'Erros apagados.');});
+  }else if(a==='vc'){
+    var w=data.clu.filter(function(x){return x.user_id===id;})[0];if(!w)return;
+    ask(w.verificado?'Retirar o selo Verificado a "'+w.nome+'"?':'Verificar o clube "'+w.nome+'" ('+w.cidade+')?').then(function(y){if(y)act('admin_verificar_clube',{u:id,v:!w.verificado},w.verificado?'Selo retirado.':'Clube verificado.');});
   }else if(a==='dc'){
     var k=data.clu.filter(function(x){return x.user_id===id;})[0];if(!k)return;
     ask('Apagar o clube "'+k.nome+'" com '+k.eventos+' evento(s) e '+k.carimbos+' carimbo(s) dos motards? Não se pode desfazer. A conta de login do clube não é apagada.').then(function(y){if(y)act('admin_apagar_clube',{u:id},'Clube apagado.');});
