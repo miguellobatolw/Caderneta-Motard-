@@ -295,11 +295,10 @@ button.link{background:transparent;color:var(--mute);padding:6px 0;text-decorati
 var SUPABASE_URL="https://vkrgsdzggposgyrokotq.supabase.co";
 var SUPABASE_ANON_KEY="sb_publishable_Nm2_mXpKYR9zASGtCCrvXQ_zY0oP9Pj";
 </script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script>
 (function(){
-var APP_VERSION='v38';
+var APP_VERSION='v39';
 /* Registo de erros (curtos, sem dados pessoais): no máximo 5 por sessão, sem repetir */
 var errQ=[],errSeen={},errN=0;
 function logErr(msg,where){
@@ -1085,6 +1084,7 @@ $('privBtn').onclick=function(){
    +'<p class="sub" style="margin:8px 0"><b>Dados que guardamos:</b> o teu email (para entrares), o nome e o clube que escreves, os carimbos, as conquistas e as cores que escolhes, a versão da app e se está instalada, e erros técnicos curtos (sem dados pessoais).</p>'
    +'<p class="sub" style="margin:8px 0"><b>Para quê:</b> guardar a tua caderneta na nuvem, validar os carimbos e mostrar o ranking.</p>'
    +'<p class="sub" style="margin:8px 0"><b>Ranking:</b> o teu nome e clube só aparecem na lista se ativares «Aparecer no ranking». Podes desativar quando quiseres.</p>'
+   +'<p class="sub" style="margin:8px 0"><b>Localização:</b> só a pedimos em eventos que exigem presença, ou quando lês um QR sem rede. É enviada ao servidor para confirmar o local.</p>'
    +'<p class="sub" style="margin:8px 0"><b>Sem conta</b>, os carimbos ficam só neste telemóvel. Não vendemos os teus dados.</p>'
    +'<p class="sub" style="margin:8px 0"><b>Os teus direitos:</b> podes guardar uma cópia dos teus dados («Guardar cópia»), corrigi-los a qualquer momento e apagar a conta e todos os dados em «Apagar a minha conta».</p>'
    +'<div class="row"><button id="privOk">Fechar</button></div>');

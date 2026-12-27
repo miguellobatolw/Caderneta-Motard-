@@ -135,7 +135,7 @@ function $(id){return document.getElementById(id);}
 function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
 function fd(i){var a=String(i).split('-');return a[2]+'/'+a[1]+'/'+a[0];}
 function nz(t){return String(t||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');}
-var sb=null,tab='res',data={clu:[],eve:[],mot:[],uso:[],err:[]};
+var sb=null,tab='res',data={clu:[],eve:[],mot:[],uso:[],err:[],log:[]};
 function lMsg(t){var m=$('lMsg');m.className=t?'msg err':'msg';m.textContent=t||'';}
 function msg(t,good){var m=$('msg');m.className=t?('msg '+(good?'ok':'err')):'msg';m.textContent=t||'';}
 function view(v){$('vLogin').classList.toggle('hide',v!=='login');$('vApp').classList.toggle('hide',v!=='app');

@@ -274,7 +274,7 @@ $('lf').onsubmit=function(ev){
 
 /* Gerador de QR */
 var logoImg=null;
-function regenQR(){if(!$('qrBox').classList.contains('hide'))$('genBtn').onclick();}
+function regenQR(){if(cur&&!$('qrBox').classList.contains('hide')){draw();saveCard(cur.id);}}
 function showLogo(d){
   if(!d){logoImg=null;$('logoPrev').classList.add('hide');$('logoDel').classList.add('hide');$('logoInfo').textContent='Sem logotipo. Os carimbos ficam com as iniciais do clube.';regenQR();return;}
   var im=new Image();

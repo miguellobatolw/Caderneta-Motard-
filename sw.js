@@ -1,5 +1,5 @@
 /* Caderneta Motard: app instalável e a funcionar sem rede (a ver a caderneta). */
-var V='caderneta-v3';
+var V='caderneta-v4';
 var SHELL=['./','index.html','manifest.webmanifest','icon-192.png','icon-512.png'];
 /* bibliotecas externas guardadas logo na instalação, para a app abrir mesmo sem rede no primeiro arranque */
 var LIBS=[
@@ -14,7 +14,7 @@ self.addEventListener('install',function(e){
   e.waitUntil(caches.open(V).then(function(c){
     /* um ficheiro em falta não deve impedir a instalação */
     var a=SHELL.map(function(u){return c.add(u).catch(function(){});});
-    var b=LIBS.map(function(u){return fetch(new Request(u,{mode:'no-cors'})).then(function(r){return c.put(u,r);}).catch(function(){});});
+    var b=LIBS.map(function(u){return fetch(new Request(u,{mode:'cors'})).then(function(r){if(r.ok)return c.put(u,r);}).catch(function(){});});
     return Promise.all(a.concat(b));
   }).then(function(){return self.skipWaiting();}));
 });
