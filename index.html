@@ -298,7 +298,7 @@ var SUPABASE_ANON_KEY="sb_publishable_Nm2_mXpKYR9zASGtCCrvXQ_zY0oP9Pj";
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script>
 (function(){
-var APP_VERSION='v39';
+var APP_VERSION='v40';
 /* Registo de erros (curtos, sem dados pessoais): no máximo 5 por sessão, sem repetir */
 var errQ=[],errSeen={},errN=0;
 function logErr(msg,where){
@@ -526,7 +526,7 @@ function validar(tok,logo,pos){
     if(d.estado==='limite'){msg('Já carimbaste vários eventos hoje. Tenta amanhã.',false);return;}
     addStamp({id:d.clube,nome:d.nome,cid:d.cidade,ev:d.evento||'',data:today()},okLogo(logo)?logo:null);
   }).catch(function(e){
-    if(cloud.uid&&(!navigator.onLine||!e||(!e.code&&/fetch|network|load failed|timeout/i.test(String(e.message||''))))){enqueue(tok,logo,pos);return;}
+    if((!navigator.onLine||!e||(!e.code&&/fetch|network|load failed|timeout/i.test(String(e.message||''))))){enqueue(tok,logo,pos);return;}
     msg('Não foi possível validar o QR. Verifica a internet e tenta de novo.',false);
   });
   return true;
@@ -1187,12 +1187,20 @@ function filaKey(){return 'caderneta-fila-'+(cloud.uid||'');}
 function loadFila(){
   fila=[];
   try{var a=JSON.parse(localStorage.getItem(filaKey())||'[]');if(Array.isArray(a))fila=a.filter(function(x){return x&&typeof x.t==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(x.d);}).slice(0,20);}catch(e){fila=[];}
+  /* ao entrar na conta, os carimbos lidos sem conta passam para a conta */
+  if(cloud.uid){
+    var g=[];try{g=JSON.parse(localStorage.getItem('caderneta-fila-')||'[]');}catch(e){}
+    if(Array.isArray(g)&&g.length){
+      g.forEach(function(x){if(x&&typeof x.t==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(x.d)&&!fila.some(function(y){return y.t===x.t&&y.d===x.d;}))fila.push(x);});
+      try{localStorage.setItem(filaKey(),JSON.stringify(fila));localStorage.removeItem('caderneta-fila-');}catch(e){}
+    }
+  }
   renderFila();
 }
 function saveFila(){try{localStorage.setItem(filaKey(),JSON.stringify(fila));}catch(e){}renderFila();}
 function renderFila(){
   var c=$('filaCard');if(!c)return;
-  var L=cloud.uid?(fila||[]):[],show=L.length||filaNote;
+  var L=fila||[],show=L.length||filaNote;
   c.classList.toggle('hide',!show);
   if(!show)return;
   $('filaTxt').textContent=L.length?(L.length+(L.length===1?' carimbo guardado sem rede. Será validado quando houver internet.':' carimbos guardados sem rede. Serão validados quando houver internet.')):'';
@@ -1212,15 +1220,20 @@ function enqueue(tok,logo,pos){
   if(!pos&&navigator.geolocation)navigator.geolocation.getCurrentPosition(function(p){it.lat=p.coords.latitude;it.lng=p.coords.longitude;saveFila();},function(){},{enableHighAccuracy:true,timeout:10000,maximumAge:120000});
 }
 function flushFila(){
-  if(filaBusy||!fila.length||!cloud.uid||!sb||!navigator.onLine)return;
+  if(filaBusy||!fila.length||!sb||!navigator.onLine)return;
+  var dono=cloud.uid||'';
   filaBusy=true;
   var ok=0,rej=0;
   function step(){
-    if(!fila.length)return Promise.resolve();
+    if(!fila.length||(cloud.uid||'')!==dono)return Promise.resolve();
     var it=fila[0];
-    return sb.rpc('carimbar',{t:it.t,lat:it.lat==null?null:it.lat,lng:it.lng==null?null:it.lng,dia_leitura:it.d}).then(function(r){
+    var req=dono?sb.rpc('carimbar',{t:it.t,lat:it.lat==null?null:it.lat,lng:it.lng==null?null:it.lng,dia_leitura:it.d}):sb.rpc('ler_evento',{t:it.t});
+    return req.then(function(r){
+      if((cloud.uid||'')!==dono)return;
       if(r.error){if(!r.error.code)throw r.error;fila.shift();rej++;saveFila();return step();}
       var d=Array.isArray(r.data)?r.data[0]:r.data;
+      /* sem conta o servidor avalia o dia de hoje: aqui conta o dia da leitura (mesmo prazo de 2 dias) */
+      if(d&&!dono)d.estado=(it.d>=d.inicio&&it.d<=d.fim&&(it.d>=today()||dayDiff(d.fim,today())<=2))?'ok':'fora';
       if(d&&d.estado==='ok'){addStamp({id:d.clube,nome:d.nome,cid:d.cidade,ev:d.evento||'',data:it.d},okLogo(it.lg)?it.lg:null,true);ok++;}else rej++;
       fila.shift();saveFila();return step();
     });
