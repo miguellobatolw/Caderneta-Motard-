@@ -298,7 +298,7 @@ var SUPABASE_ANON_KEY="sb_publishable_Nm2_mXpKYR9zASGtCCrvXQ_zY0oP9Pj";
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script>
 (function(){
-var APP_VERSION='v40';
+var APP_VERSION='v42';
 /* Registo de erros (curtos, sem dados pessoais): no máximo 5 por sessão, sem repetir */
 var errQ=[],errSeen={},errN=0;
 function logErr(msg,where){
@@ -344,7 +344,7 @@ function show(v){
   if(v==='rank')loadRank();
   window.scrollTo(0,0);
 }
-document.querySelectorAll('nav button').forEach(function(b){b.onclick=function(){show(b.dataset.v);};});
+document.querySelectorAll('nav button').forEach(function(b){b.onclick=function(){show(b.dataset.v);if(b.dataset.v==='scan'&&!stream)startCam();};});
 
 /* Caderneta */
 var lastId=null,pg=null;
@@ -465,10 +465,12 @@ function openStamp(i){
     +(s.ev?'<div class="dlgEv">'+esc(s.ev)+'</div>':'')
     +'<div class="dlgSub">'+esc(dl)+'</div>'
     +'<small class="hint">Carimbo n.º '+(i+1)+' · '+same+(same===1?' carimbo':' carimbos')+' deste clube</small>'
+    +'<div class="row"><button class="alt" id="dlgClube">Ver clube</button></div>'
     +'<div class="row"><button class="alt" id="dlgDel">Apagar carimbo</button><button id="dlgOk">Fechar</button></div></div>';
   document.body.appendChild(el);dlgEl=el;
   el.onclick=function(e){if(e.target===el)closeStamp();};
   $('dlgOk').onclick=closeStamp;
+  $('dlgClube').onclick=function(){closeStamp();openClub(s.id,s.nome,s.cid);};
   var armed=false;
   $('dlgDel').onclick=function(){
     if(!armed){armed=true;this.textContent='Confirmar: apagar';return;}
@@ -548,8 +550,9 @@ function handle(text,logo){
 }
 
 /* Câmara */
-var stream=null,raf=0,cv=document.createElement('canvas'),ctx=cv.getContext('2d',{willReadFrequently:true}),cooldown=0,busy=false;
+var stream=null,raf=0,cv=document.createElement('canvas'),ctx=cv.getContext('2d',{willReadFrequently:true}),cooldown=0,busy=false,camSeq=0,camResume=false;
 function stopCam(){
+  camSeq++;camResume=false;
   cancelAnimationFrame(raf);raf=0;
   if(stream){stream.getTracks().forEach(function(t){t.stop();});stream=null;}
   $('vid').srcObject=null;
@@ -569,16 +572,24 @@ function tick(){
   }
   raf=requestAnimationFrame(tick);
 }
-$('startBtn').onclick=function(){
+function startCam(){
   stopCam();
+  var seq=camSeq;
   if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){msg('Câmara ao vivo indisponível. Toca em “Abrir a câmara do telemóvel”.',false);return;}
   if(!window.jsQR&&!bd)ensureJsQR().catch(function(){msg('O leitor de QR não carregou. Verifica a internet e recarrega a página.',false);});
   navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}}}).then(function(s){
-    stream=s;var v=$('vid');v.srcObject=s;return v.play();
-  }).then(function(){msg('À procura de QR…',true);raf=requestAnimationFrame(tick);})
-  .catch(function(){stopCam();msg('Sem acesso à câmara ao vivo. Toca em “Abrir a câmara do telemóvel”, tira foto ao QR e eu leio-o.',false);});
+    /* o utilizador saiu do separador (ou tocou em Parar) enquanto a câmara abria */
+    if(seq!==camSeq){s.getTracks().forEach(function(t){t.stop();});return;}
+    stream=s;var v=$('vid');v.srcObject=s;return v.play().then(function(){if(seq!==camSeq)return;msg('À procura de QR…',true);raf=requestAnimationFrame(tick);});
+  }).catch(function(){if(seq!==camSeq)return;stopCam();msg('Sem acesso à câmara ao vivo. Toca em “Abrir a câmara do telemóvel”, tira foto ao QR e eu leio-o.',false);});
 };
+$('startBtn').onclick=startCam;
 $('stopBtn').onclick=function(){stopCam();};
+/* desliga a câmara com a app em segundo plano e volta a ligá-la ao regressar */
+document.addEventListener('visibilitychange',function(){
+  if(document.hidden){if(stream){stopCam();camResume=true;}}
+  else if(camResume&&!$('v-scan').classList.contains('hide'))startCam();
+});
 
 /* Foto, PDF e câmara nativa */
 var cv3=document.createElement('canvas'),ctx3=cv3.getContext('2d',{willReadFrequently:true});
@@ -1168,6 +1179,32 @@ function fetchDist(){
     },function(){delete distTry[id];});
   });
 }
+/* Página do clube (o identificador é o mesmo que o servidor usa nos carimbos) */
+function clubSlug(n,c){return normT(n).replace(/ /g,'-')+'-'+normT(c).replace(/ /g,'-');}
+function clubBtn(n,c){return '<button type="button" class="link" style="padding:0;font-size:inherit" data-cn="'+esc(n)+'" data-cc="'+esc(c)+'">'+esc(n)+'</button>';}
+function clubClick(e){var b=e.target.closest('[data-cn]');if(b)openClub(clubSlug(b.dataset.cn,b.dataset.cc),b.dataset.cn,b.dataset.cc);}
+function openClub(id,nome,cid){
+  var el=mkDlg('<b id="clN">'+esc(nome)+'</b><div class="sub" id="clS">'+esc(cid)+'</div><div id="clB"><small class="hint">A carregar…</small></div><div class="row"><button id="clX">Fechar</button></div>');
+  function q(i){return el.querySelector('#'+i);}
+  q('clX').onclick=function(){el.remove();};
+  function falha(t){q('clB').innerHTML='<small class="hint">'+t+'</small>';}
+  var n=st.stamps.filter(function(x){return x.id===id;}).length;
+  var meus='<small class="hint">'+(n?'Tens '+n+(n===1?' carimbo':' carimbos')+' deste clube.':'Ainda não tens carimbos deste clube.')+'</small>';
+  if(!sb){falha('Precisa de ligação à internet.');return;}
+  sb.rpc('clube_publico',{c:id}).then(function(r){
+    if(r.error){falha('Não foi possível abrir a página do clube. Verifica a internet.');return;}
+    var d=r.data;if(!d){falha('Clube não encontrado. Pode ter mudado de nome.');return;}
+    q('clN').textContent=d.nome+(d.verificado?' ✓':'');
+    q('clS').textContent=d.cidade+(d.distrito?' · '+d.distrito:'');
+    var ev=d.eventos||[];
+    q('clB').innerHTML=(okLogo(d.logo)?'<div class="dlgLogo" style="margin-top:12px"><img src="'+d.logo+'" alt=""></div>':'')+meus
+      +'<div style="margin-top:12px"><b>Próximos eventos</b></div>'
+      +(ev.length?ev.map(function(e){
+        var exact=numC(e.lat)!==null&&numC(e.lng)!==null;
+        return '<div class="evi"><div><b>'+esc(e.evento)+'</b><small>'+fmt(e.inicio)+(e.fim!==e.inicio?' a '+fmt(e.fim):'')+'</small></div><a class="evcd" style="text-decoration:none" target="_blank" rel="noopener" href="'+esc(mapUrl({lat:e.lat,lng:e.lng,clube:d.nome,cidade:d.cidade}))+'">'+(exact?'📍 Como chegar':'🗺 Ver cidade')+'</a></div>';
+      }).join(''):'<small class="hint">Sem eventos marcados.</small>');
+  },function(){falha('Sem ligação à internet.');});
+}
 /* Vista «Por clube» */
 $('pcBtn').onclick=function(){
   var g={};
@@ -1298,7 +1335,7 @@ function renderEv(){
     var d=dayDiff(h,e.inicio),cd;
     if(d>1)cd='faltam '+d+' dias';else if(d===1)cd='amanhã';else if(d===0)cd='hoje';else cd=(e.fim===h)?'último dia':'a decorrer';
     var own=mine&&normT(e.clube)===mine;
-    return '<div class="evi"><div><b>'+esc(e.evento)+'</b><small>'+(e.novo?'<span class="evown">🆕 Novo</span> · ':'')+(e.dest?'<span class="evown">⭐ Em destaque</span> · ':'')+(own?'<span class="evown">★ O teu clube</span> · ':'')+esc(e.clube)+' · '+esc(e.cidade)+' · '+fmt(e.inicio)+(e.fim!==e.inicio?' a '+fmt(e.fim):'')+'</small></div><div class="evcd">'+cd+'</div></div>';
+    return '<div class="evi"><div><b>'+esc(e.evento)+'</b><small>'+(e.novo?'<span class="evown">🆕 Novo</span> · ':'')+(e.dest?'<span class="evown">⭐ Em destaque</span> · ':'')+(own?'<span class="evown">★ O teu clube</span> · ':'')+clubBtn(e.clube,e.cidade)+' · '+esc(e.cidade)+' · '+fmt(e.inicio)+(e.fim!==e.inicio?' a '+fmt(e.fim):'')+'</small></div><div class="evcd">'+cd+'</div></div>';
   }).join('');
 }
 function numC(v){v=(v===null||v===undefined||v==='')?NaN:Number(v);return isFinite(v)?v:null;}
@@ -1318,7 +1355,7 @@ function openAgenda(){
     if(!l.length){el.querySelector('#agL').innerHTML='<small class="hint">'+(all.length?'Nada encontrado.':'Sem eventos marcados.')+'</small>';return;}
     function item(e,star){
       var exact=numC(e.lat)!==null&&numC(e.lng)!==null;
-      return '<div class="evi"><div><b>'+(nv[evKey(e)]?'🆕 ':'')+(star?'⭐ ':'')+esc(e.evento)+'</b><small>'+esc(e.clube)+' · '+esc(e.cidade)+' · '+fmt(e.inicio)+(e.fim!==e.inicio?' a '+fmt(e.fim):'')+'</small></div><a href="'+esc(mapUrl(e))+'" target="_blank" rel="noopener" class="evcd" style="text-decoration:none">'+(exact?'📍 Como chegar':'🗺 Ver cidade')+'</a></div>';
+      return '<div class="evi"><div><b>'+(nv[evKey(e)]?'🆕 ':'')+(star?'⭐ ':'')+esc(e.evento)+'</b><small>'+clubBtn(e.clube,e.cidade)+' · '+esc(e.cidade)+' · '+fmt(e.inicio)+(e.fim!==e.inicio?' a '+fmt(e.fim):'')+'</small></div><a href="'+esc(mapUrl(e))+'" target="_blank" rel="noopener" class="evcd" style="text-decoration:none">'+(exact?'📍 Como chegar':'🗺 Ver cidade')+'</a></div>';
     }
     var fd2=l.filter(function(e){return e.dest;});
     if(fd2.length){out+='<div class="sub" style="margin:12px 0 2px;font-weight:700">⭐ Em destaque</div>'+fd2.map(function(e){return item(e,false);}).join('');}
@@ -1329,10 +1366,11 @@ function openAgenda(){
     });
     el.querySelector('#agL').innerHTML=out;
   }
-  el.querySelector('#agQ').oninput=draw;el.querySelector('#agOk').onclick=function(){el.remove();};draw();
+  el.querySelector('#agL').onclick=clubClick;el.querySelector('#agQ').oninput=draw;el.querySelector('#agOk').onclick=function(){el.remove();};draw();
   evs.forEach(function(e){e.novo=false;});saveSeen();renderEv();
 }
 $('agBtn').onclick=openAgenda;
+$('evBox').onclick=clubClick;
 function loadEv(force){
   if(!sb)return;
   if(!force&&Date.now()-evAt<6e5)return;
@@ -1353,6 +1391,7 @@ var rkTab='m',rkAno=new Date().getFullYear();
 function rkHint(t){return '<small class="hint">'+t+'</small>';}
 function setRk(t){rkTab=t;$('rkM').classList.toggle('on',t==='m');$('rkC').classList.toggle('on',t==='c');loadRank();}
 function setYr(y){rkAno=y;$('rkY').classList.toggle('on',!!y);$('rkA').classList.toggle('on',!y);loadRank();}
+$('rkList').onclick=clubClick;
 $('rkY').onclick=function(){setYr(new Date().getFullYear());};$('rkA').onclick=function(){setYr(null);};
 $('rkM').onclick=function(){setRk('m');};$('rkC').onclick=function(){setRk('c');};
 function rkMine(){
@@ -1379,7 +1418,7 @@ function loadRank(){
     box.innerHTML=a.map(function(x,i){
       var m=i===0?'🥇':i===1?'🥈':i===2?'🥉':(i+1)+'.';
       var sub=rkTab==='m'?((x.clube?esc(x.clube)+' · ':'')+x.clubes+' clube(s)'):(esc(x.cidade)+' · '+x.motards+' motard(s)');
-      return '<div class="evi'+(x.eu?' me':'')+'"><span class="rkp">'+m+'</span><div class="rkn"><b>'+esc(x.nome)+'</b><small>'+sub+'</small></div><div class="evcd">'+x.carimbos+'<small>carimbos</small></div></div>';
+      return '<div class="evi'+(x.eu?' me':'')+'"><span class="rkp">'+m+'</span><div class="rkn"><b>'+(rkTab==='c'?clubBtn(x.nome,x.cidade):esc(x.nome))+'</b><small>'+sub+'</small></div><div class="evcd">'+x.carimbos+'<small>carimbos</small></div></div>';
     }).join('');
   }).catch(function(){box.innerHTML=rkHint('Não foi possível carregar o ranking. Verifica a internet.');});
 }
