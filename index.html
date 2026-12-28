@@ -125,6 +125,9 @@ button.link{background:transparent;color:var(--mute);padding:6px 0;text-decorati
 .ach.done{border-color:var(--acc);cursor:pointer}
 .upd{position:fixed;left:8px;right:8px;bottom:calc(58px + env(safe-area-inset-bottom,0px));max-width:544px;margin:auto;z-index:55;background:var(--acc);color:var(--on-acc,#fff);border-radius:12px;padding:10px 12px;display:flex;align-items:center;gap:8px;box-shadow:0 4px 16px rgba(0,0,0,.3);font-size:14px}
 .upd.hide{display:none}
+#map{height:55vh;margin-top:10px;border-radius:12px;isolation:isolate;background:var(--bg)}
+#map .leaflet-popup-content{color:#1d1b18;font-size:13px}
+#map .leaflet-popup-content button.link{color:#1d1b18}
 .upd span{flex:1}
 .upd button{background:transparent;color:inherit;border:1px solid currentColor;padding:7px 10px;font-size:13px}
 </style>
@@ -167,7 +170,7 @@ button.link{background:transparent;color:var(--mute);padding:6px 0;text-decorati
   <div class="card hide" id="evCard">
     <b>Próximos eventos</b>
     <div id="evBox"></div>
-    <div class="row"><button class="alt sm" id="agBtn" type="button">📅 Ver agenda completa</button></div>
+    <div class="row"><button class="alt sm" id="agBtn" type="button">📅 Ver agenda completa</button><button class="alt sm" id="mapBtn" type="button">🗺 Mapa</button></div>
   </div>
   <div class="card">
     <div class="row" style="margin:0 0 8px;align-items:center"><button class="alt sm" id="fTog" type="button">🔎 Filtrar</button><button class="alt sm" id="pcBtn" type="button">📋 Por clube</button><span class="sub" id="fCt"></span></div>
@@ -298,7 +301,7 @@ var SUPABASE_ANON_KEY="sb_publishable_Nm2_mXpKYR9zASGtCCrvXQ_zY0oP9Pj";
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script>
 (function(){
-var APP_VERSION='v42';
+var APP_VERSION='v43';
 /* Registo de erros (curtos, sem dados pessoais): no máximo 5 por sessão, sem repetir */
 var errQ=[],errSeen={},errN=0;
 function logErr(msg,where){
@@ -1096,6 +1099,7 @@ $('privBtn').onclick=function(){
    +'<p class="sub" style="margin:8px 0"><b>Para quê:</b> guardar a tua caderneta na nuvem, validar os carimbos e mostrar o ranking.</p>'
    +'<p class="sub" style="margin:8px 0"><b>Ranking:</b> o teu nome e clube só aparecem na lista se ativares «Aparecer no ranking». Podes desativar quando quiseres.</p>'
    +'<p class="sub" style="margin:8px 0"><b>Localização:</b> só a pedimos em eventos que exigem presença, ou quando lês um QR sem rede. É enviada ao servidor para confirmar o local.</p>'
+   +'<p class="sub" style="margin:8px 0"><b>Mapa:</b> as imagens vêm do OpenStreetMap, que recebe o teu endereço IP quando abres o mapa.</p>'
    +'<p class="sub" style="margin:8px 0"><b>Sem conta</b>, os carimbos ficam só neste telemóvel. Não vendemos os teus dados.</p>'
    +'<p class="sub" style="margin:8px 0"><b>Os teus direitos:</b> podes guardar uma cópia dos teus dados («Guardar cópia»), corrigi-los a qualquer momento e apagar a conta e todos os dados em «Apagar a minha conta».</p>'
    +'<div class="row"><button id="privOk">Fechar</button></div>');
@@ -1386,6 +1390,46 @@ function loadEv(force){
     renderEv();
   }).catch(function(){evAt=0;});
 }
+/* Mapa dos eventos (Leaflet + OpenStreetMap, carregados só quando se abre) */
+var leafletP=null;
+function loadLeaflet(){
+  if(window.L)return Promise.resolve();
+  if(!leafletP){
+    var B='https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/';
+    var css=document.createElement('link');css.rel='stylesheet';css.href=B+'leaflet.min.css';document.head.appendChild(css);
+    leafletP=loadScript(B+'leaflet.min.js').catch(function(e){leafletP=null;throw e;});
+  }
+  return leafletP;
+}
+function openMap(){
+  var h=today(),all=evs.filter(function(e){return e.fim>=h;}).sort(byIni);
+  var com=all.filter(function(e){var a=numC(e.lat),o=numC(e.lng);return a!==null&&o!==null&&Math.abs(a)<=90&&Math.abs(o)<=180;});
+  var sem=all.length-com.length,map=null;
+  var el=mkDlg('<b>Mapa dos eventos</b><div id="map"></div><small class="hint" id="mapTxt">A carregar o mapa…</small><div class="row"><button id="mapOk">Fechar</button></div>');
+  el.querySelector('.box').style.maxWidth='528px';
+  function fechar(){if(map){map.remove();map=null;}el.remove();}
+  el.onclick=function(e){if(e.target===el)fechar();};
+  el.querySelector('#mapOk').onclick=fechar;
+  loadLeaflet().then(function(){
+    if(!el.isConnected)return;
+    map=L.map(el.querySelector('#map')).setView([39.6,-8.0],6);
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>'}).addTo(map);
+    var meus={};st.stamps.forEach(function(x){meus[x.id]=1;});
+    var sitios={},pts=[];
+    com.forEach(function(e){var k=numC(e.lat)+','+numC(e.lng);(sitios[k]||(sitios[k]=[])).push(e);});
+    Object.keys(sitios).forEach(function(k){
+      var l=sitios[k],p=[numC(l[0].lat),numC(l[0].lng)],tem=l.some(function(e){return meus[clubSlug(e.clube,e.cidade)];});
+      var box=document.createElement('div');
+      box.innerHTML=l.map(function(e){return '<div style="margin-bottom:8px"><b>'+esc(e.evento)+'</b><br>'+clubBtn(e.clube,e.cidade)+'<br>'+fmt(e.inicio)+(e.fim!==e.inicio?' a '+fmt(e.fim):'')+'<br><a href="'+esc(mapUrl(e))+'" target="_blank" rel="noopener">📍 Como chegar</a></div>';}).join('');
+      box.onclick=clubClick;
+      L.circleMarker(p,{radius:10,weight:3,color:'#fff',fillColor:tem?'#1f4e8c':'#c8341a',fillOpacity:1}).bindPopup(box).addTo(map);
+      pts.push(p);
+    });
+    if(pts.length)map.fitBounds(pts,{padding:[30,30],maxZoom:12});
+    el.querySelector('#mapTxt').textContent=(com.length?'🔴 Eventos · 🔵 Clubes onde já tens carimbo.':'Ainda não há eventos com local no mapa.')+(sem?' '+sem+(sem===1?' evento sem local não aparece.':' eventos sem local não aparecem.'):'')+(navigator.onLine?'':' Sem internet o mapa pode ficar em branco.');
+  }).catch(function(){if(el.isConnected)el.querySelector('#mapTxt').textContent='Não foi possível carregar o mapa. Verifica a internet.';});
+}
+$('mapBtn').onclick=openMap;
 /* Ranking */
 var rkTab='m',rkAno=new Date().getFullYear();
 function rkHint(t){return '<small class="hint">'+t+'</small>';}
