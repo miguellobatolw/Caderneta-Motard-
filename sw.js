@@ -1,5 +1,5 @@
 /* Caderneta Motard: app instalável e a funcionar sem rede (a ver a caderneta). */
-var V='caderneta-v4';
+var V='caderneta-v5';
 var SHELL=['./','index.html','manifest.webmanifest','icon-192.png','icon-512.png'];
 /* bibliotecas externas guardadas logo na instalação, para a app abrir mesmo sem rede no primeiro arranque */
 var LIBS=[
@@ -46,4 +46,18 @@ self.addEventListener('fetch',function(e){
       });
     }));
   }
+});
+
+/* avisos de eventos novos */
+self.addEventListener('push',function(e){
+  var d={};try{d=e.data.json();}catch(x){}
+  e.waitUntil(self.registration.showNotification(d.t||'Caderneta Motard',{body:d.c||'Há eventos novos.',icon:'icon-192.png',badge:'icon-192.png',tag:'eventos'}));
+});
+self.addEventListener('notificationclick',function(e){
+  e.notification.close();
+  e.waitUntil(self.clients.matchAll({type:'window',includeUncontrolled:true}).then(function(l){
+    var app=new URL('index.html',self.registration.scope).href,root=self.registration.scope;
+    var w=l.filter(function(c){var u=c.url.split(/[?#]/)[0];return u===app||u===root;})[0];
+    return w?w.focus():self.clients.openWindow('./');
+  }));
 });

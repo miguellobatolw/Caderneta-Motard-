@@ -197,6 +197,15 @@ button.link{background:transparent;color:var(--mute);padding:6px 0;text-decorati
     <b>Conquistas</b> <span class="sub" id="achCt"></span>
     <div class="achs" id="achBox"></div>
   </div>
+  <div class="card hide" id="pushCard">
+    <b>🔔 Avisos de eventos novos</b>
+    <small class="hint" id="pushTxt" style="margin-top:2px"></small>
+    <div id="pushCtl">
+      <label for="pushDist">Distrito que queres acompanhar</label><select id="pushDist"></select>
+      <div class="row"><button id="pushOn" type="button">Ativar avisos</button><button class="alt hide" id="pushOff" type="button">Desativar</button></div>
+    </div>
+    <div class="msg" id="pushMsg"></div>
+  </div>
   <div class="card">
     <b>Conta e privacidade</b>
     <div class="row"><button class="alt" id="privBtn">Política de privacidade</button><button class="alt hide" id="delBtn">Apagar a minha conta</button></div>
@@ -301,7 +310,7 @@ var SUPABASE_ANON_KEY="sb_publishable_Nm2_mXpKYR9zASGtCCrvXQ_zY0oP9Pj";
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script>
 (function(){
-var APP_VERSION='v43';
+var APP_VERSION='v44';
 /* Registo de erros (curtos, sem dados pessoais): no máximo 5 por sessão, sem repetir */
 var errQ=[],errSeen={},errN=0;
 function logErr(msg,where){
@@ -942,7 +951,7 @@ $('aGuest').onclick=function(){setGuest(true);if(!cloud.uid){KEY=GUEST_KEY;st=lo
 
 function setSync(t){var e=$('syncSt');if(e)e.textContent=t;cloud.status=t;}
 function renderAcct(){
-  var a=$('acct');$('delBtn').classList.toggle('hide',!cloud.uid);
+  var a=$('acct');$('delBtn').classList.toggle('hide',!cloud.uid);pushRender();
   if(cloud.uid){
     a.innerHTML='<b title="'+esc(cloud.email||'')+'">'+esc(cloud.email||'Conta')+'</b><button class="alt sm" id="outBtn">Sair</button><span id="syncSt">'+esc(cloud.status||'')+'</span>';
     $('outBtn').onclick=logout;
@@ -958,7 +967,7 @@ function logout(){
     if(sb)sb.auth.signOut();
     KEY=GUEST_KEY;st=loadSt(KEY);refreshAll();renderAcct();showAuth();
   };
-  doPush().then(done,done);
+  doPush().then(pushDrop,pushDrop).then(done,done);
 }
 
 /* Postgres: tabela caderneta (1 linha por utilizador) + caderneta_logos (1 linha por clube) */
@@ -1099,6 +1108,7 @@ $('privBtn').onclick=function(){
    +'<p class="sub" style="margin:8px 0"><b>Para quê:</b> guardar a tua caderneta na nuvem, validar os carimbos e mostrar o ranking.</p>'
    +'<p class="sub" style="margin:8px 0"><b>Ranking:</b> o teu nome e clube só aparecem na lista se ativares «Aparecer no ranking». Podes desativar quando quiseres.</p>'
    +'<p class="sub" style="margin:8px 0"><b>Localização:</b> só a pedimos em eventos que exigem presença, ou quando lês um QR sem rede. É enviada ao servidor para confirmar o local.</p>'
+   +'<p class="sub" style="margin:8px 0"><b>Avisos:</b> se os ativares, guardamos o identificador de notificações deste telemóvel e o distrito escolhido, até os desativares.</p>'
    +'<p class="sub" style="margin:8px 0"><b>Mapa:</b> as imagens vêm do OpenStreetMap, que recebe o teu endereço IP quando abres o mapa.</p>'
    +'<p class="sub" style="margin:8px 0"><b>Sem conta</b>, os carimbos ficam só neste telemóvel. Não vendemos os teus dados.</p>'
    +'<p class="sub" style="margin:8px 0"><b>Os teus direitos:</b> podes guardar uma cópia dos teus dados («Guardar cópia»), corrigi-los a qualquer momento e apagar a conta e todos os dados em «Apagar a minha conta».</p>'
@@ -1109,6 +1119,7 @@ function wipeAccount(){
   var uid=cloud.uid;clearTimeout(cloud.timer);
   try{localStorage.removeItem('caderneta-motard-u-'+uid);localStorage.removeItem('caderneta-uso-'+uid);localStorage.removeItem('caderneta-fila-'+uid);}catch(e){}
   cloud.uid=null;cloud.email='';cloud.logos={};setGuest(false);
+  pushDrop();
   if(sb)sb.auth.signOut();
   KEY=GUEST_KEY;st=loadSt(KEY);refreshAll();renderAcct();showAuth();
   aMsg('A tua conta e todos os dados foram apagados.',true);
@@ -1390,6 +1401,68 @@ function loadEv(force){
     renderEv();
   }).catch(function(){evAt=0;});
 }
+/* Avisos de eventos novos (notificações push) */
+var DISTRITOS=['Aveiro','Beja','Braga','Bragança','Castelo Branco','Coimbra','Évora','Faro','Guarda','Leiria','Lisboa','Portalegre','Porto','Santarém','Setúbal','Viana do Castelo','Vila Real','Viseu','Açores','Madeira'];
+function pushOk(){return 'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window;}
+function pushSub(){return navigator.serviceWorker.getRegistration().then(function(r){return r?r.pushManager.getSubscription():null;});}
+function pushMsg(t,ok){var m=$('pushMsg');m.className=t?'msg '+(ok?'ok':'err'):'msg';m.textContent=t||'';}
+function pushState(on){$('pushOn').textContent=on?'Guardar distrito':'Ativar avisos';$('pushOff').classList.toggle('hide',!on);}
+function pushRender(){
+  var ios=/iphone|ipad|ipod/i.test(navigator.userAgent);
+  var show=!!cloud.uid&&!!sb&&(pushOk()||ios);
+  $('pushCard').classList.toggle('hide',!show);
+  if(!show)return;
+  pushMsg('');$('pushCtl').classList.toggle('hide',!pushOk());
+  if(!pushOk()){$('pushTxt').textContent='No iPhone, adiciona primeiro a app ao ecrã principal e abre-a por lá.';return;}
+  $('pushTxt').textContent='Recebes um aviso quando houver eventos novos no teu distrito ou em clubes onde já tens carimbo.';
+  fOpts($('pushDist'),DISTRITOS.map(function(d){return [d,d];}),'','Só os meus clubes');
+  pushState(false);
+  pushSub().then(function(s){
+    if(!s)return;
+    return sb.rpc('estado_push',{e:s.endpoint}).then(function(r){
+      if(r.error||typeof r.data!=='string')return;
+      $('pushDist').value=r.data;pushState(true);
+    });
+  }).catch(function(){});
+}
+function b64u(s){var b=atob((s+'==='.slice((s.length+3)%4)).replace(/-/g,'+').replace(/_/g,'/')),a=new Uint8Array(b.length);for(var i=0;i<b.length;i++)a[i]=b.charCodeAt(i);return a;}
+$('pushOn').onclick=function(){
+  if(!cloud.uid||!sb)return;
+  var btn=this;btn.disabled=true;pushMsg('');
+  Notification.requestPermission().then(function(p){
+    if(p!=='granted')throw 'perm';
+    return sb.rpc('push_chave_publica');
+  }).then(function(r){
+    if(r.error||!r.data)throw 'chave';
+    var key=b64u(r.data);
+    return navigator.serviceWorker.ready.then(function(reg){
+      var o={userVisibleOnly:true,applicationServerKey:key};
+      return reg.pushManager.subscribe(o).catch(function(){
+        /* subscrição antiga com outra chave: apaga e volta a pedir */
+        return reg.pushManager.getSubscription().then(function(s){return s?s.unsubscribe():null;}).then(function(){return reg.pushManager.subscribe(o);});
+      });
+    });
+  }).then(function(s){
+    var j=s.toJSON();
+    return sb.rpc('guardar_push',{e:j.endpoint,p:j.keys.p256dh,a:j.keys.auth,d:$('pushDist').value});
+  }).then(function(r){
+    if(r.error||r.data!=='ok')throw 'guardar';
+    pushState(true);pushMsg('Avisos ativos neste telemóvel.',true);
+  }).catch(function(e){
+    pushMsg(e==='perm'?'As notificações estão bloqueadas. Ativa-as nas definições do browser.':e==='chave'?'Os avisos ainda não estão disponíveis. Tenta mais tarde.':'Não foi possível ativar os avisos. Verifica a internet.');
+  }).then(function(){btn.disabled=false;});
+};
+/* apaga a subscrição deste telemóvel (nunca bloqueia o resto) */
+function pushDrop(){
+  if(!pushOk())return Promise.resolve();
+  var p=pushSub().then(function(s){
+    if(!s)return;
+    var del=cloud.uid&&sb?sb.rpc('apagar_push',{e:s.endpoint}):Promise.resolve();
+    return del.then(function(){return s.unsubscribe();},function(){return s.unsubscribe();});
+  }).catch(function(){});
+  return Promise.race([p,new Promise(function(ok){setTimeout(ok,3000);})]);
+}
+$('pushOff').onclick=function(){pushDrop().then(function(){pushState(false);pushMsg('Avisos desligados.',true);});};
 /* Mapa dos eventos (Leaflet + OpenStreetMap, carregados só quando se abre) */
 var leafletP=null;
 function loadLeaflet(){
