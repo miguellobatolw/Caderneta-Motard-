@@ -150,6 +150,7 @@ hr{border:0;border-top:1px solid var(--line);margin:18px 0 14px}
         <label for="eNome">Nome do evento</label><input id="eNome" maxlength="40">
         <label for="eIni">Primeiro dia</label><input id="eIni" type="date">
         <label for="eFim">Último dia</label><input id="eFim" type="date">
+        <label for="eMor">Morada (opcional)</label><input id="eMor" maxlength="200" placeholder="Rua, localidade, código postal">
         <label for="eLoc">Local (opcional): coordenadas do Google Maps</label><input id="eLoc" placeholder="39.2500, -8.0100">
         <label class="free"><input type="checkbox" id="eExig" style="width:auto"> Exigir presença no local (até 1 km)</label>
         <div class="row"><button type="button" id="eBtn">Criar evento</button></div>
@@ -446,7 +447,11 @@ $('eBtn').onclick=function(){
   if(l){p=/^(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)$/.exec(l);if(!p||Math.abs(+p[1])>90||Math.abs(+p[2])>180)return msg('Coordenadas inválidas. Usa o formato 39.2500, -8.0100.');}
   if(ex&&!p)return msg('Para exigir presença, indica as coordenadas.');
   $('eBtn').disabled=true;
-  act('admin_criar_evento',{u:c.user_id,n:n,ini:a,fim:b,la:p?+p[1]:null,lo:p?+p[2]:null,exigir:ex,raio:1000},'Evento criado.').then(function(ok){$('eBtn').disabled=false;if(ok)$('eNome').value='';});
+  act('admin_criar_evento',{u:c.user_id,n:n,ini:a,fim:b,la:p?+p[1]:null,lo:p?+p[2]:null,exigir:ex,raio:1000},'Evento criado.').then(function(ok){
+    $('eBtn').disabled=false;if(!ok)return;
+    var m=$('eMor').value.trim();$('eNome').value='';$('eMor').value='';
+    if(m)act('admin_morada_evento',{u:c.user_id,n:n,ini:a,m:m},'Evento criado com morada.');
+  });
 };
 /* ações */
 var ERR={nao:'Sem permissão.',existe:'Já existe um clube com esse nome.',invalido:'Nome ou cidade inválidos (2 a 40 e 2 a 30 caracteres).'};

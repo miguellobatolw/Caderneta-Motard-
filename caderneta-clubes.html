@@ -121,6 +121,8 @@ button.link{background:transparent;color:var(--mute);padding:6px 0;text-decorati
     <label for="cFim">Último dia</label>
     <input id="cFim" type="date">
     <small class="hint">O QR só carimba entre estas datas (no máximo 15 dias).</small>
+    <label for="cMor">Morada do evento (opcional)</label>
+    <input id="cMor" maxlength="200" placeholder="Rua, localidade, código postal">
     <label>Local do evento (opcional)</label>
     <div class="row"><button class="alt" id="locBtn" type="button">📍 Usar a minha localização atual</button></div>
     <small class="hint" id="locInfo">Guarda o sítio para os motards terem «Como chegar» na agenda. Se estiveres longe, gera o QR e define o local depois, em «Os meus eventos».</small>
@@ -468,7 +470,8 @@ $('genBtn').onclick=function(){
   var useLoc=$('cLoc').checked;
   if(useLoc&&!locPos){info.textContent='Toca em «Usar a minha localização atual», estando no local do evento.';return;}
   var locF=locPos?{exigir_local:useLoc,lat:locPos.lat,lng:locPos.lng,raio_m:useLoc?+$('cRaio').value:1000}:{exigir_local:false,lat:null,lng:null,raio_m:1000};
-  var locKey=locPos?locPos.lat+','+locPos.lng+','+useLoc+','+$('cRaio').value:'-';
+  var mor=$('cMor').value.trim(),locKey=(locPos?locPos.lat+','+locPos.lng+','+useLoc+','+$('cRaio').value:'-')+mor;
+  if(mor)locF.morada=mor;
   function build(id){
     var base=location.href.split('#')[0].split('?')[0].replace(/[^\/]*$/,''),code=base+'?e='+id;
     try{
