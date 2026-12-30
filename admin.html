@@ -80,6 +80,8 @@ button.sm{padding:6px 10px;font-size:12px;border-radius:8px}
 button.link{background:transparent;color:var(--mute);padding:6px 0;text-decoration:underline;font-weight:500;font-size:13px}
 </style>
 <style>
+select{width:100%;padding:11px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit}
+hr{border:0;border-top:1px solid var(--line);margin:18px 0 14px}
 .evi{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--line)}
 .evi small{display:block;color:var(--mute);margin-top:2px}
 .evi .rkn{flex:1;min-width:0}
@@ -116,10 +118,40 @@ button.link{background:transparent;color:var(--mute);padding:6px 0;text-decorati
 </section>
 <section id="vApp" class="hide">
   <div class="card">
-    <div class="tabs" id="tabs"><button data-t="res" class="on">Resumo</button><button data-t="clu">Clubes</button><button data-t="eve">Eventos</button><button data-t="mot">Motards</button><button data-t="uso">Utilizadores</button><button data-t="err">Erros</button><button data-t="log">Registo</button></div>
+    <div class="tabs" id="tabs"><button data-t="res" class="on">Resumo</button><button data-t="clu">Clubes</button><button data-t="qr">Criar QR</button><button data-t="eve">Eventos</button><button data-t="mot">Motards</button><button data-t="uso">Utilizadores</button><button data-t="err">Erros</button><button data-t="log">Registo</button></div>
     <input id="q" class="hide" placeholder="Pesquisar…" autocomplete="off">
     <div class="chips hide" id="chips"></div>
     <div id="box"></div>
+    <div id="qrTab" class="hide">
+      <b>Área dos clubes</b>
+      <small class="hint" id="areaTxt">A verificar…</small>
+      <div class="row"><button type="button" class="alt sm" id="areaBtn" disabled>…</button></div>
+      <hr>
+      <b>Novo clube</b>
+      <label for="nNome">Nome do clube</label><input id="nNome" maxlength="40">
+      <label for="nCid">Cidade</label><input id="nCid" maxlength="30">
+      <label for="nDist">Distrito (opcional)</label><input id="nDist" maxlength="30">
+      <div class="row"><button type="button" id="nBtn">Criar clube</button></div>
+      <hr>
+      <b>QR do clube</b>
+      <label for="sClube">Clube</label><select id="sClube"></select>
+      <div id="qrClube" class="hide">
+        <label for="fLogo">Logótipo (opcional)</label><input type="file" id="fLogo" accept="image/*">
+        <div class="qr"><canvas id="qrCv" width="1800" height="2160"></canvas></div>
+        <small class="hint">QR permanente: o mesmo acrílico serve para todos os eventos deste clube.</small>
+        <div class="row"><button type="button" id="pngBtn">Imagem (PNG)</button><button type="button" class="alt" id="svgBtn">Vetor (SVG)</button></div>
+        <hr>
+        <b>Marcar evento</b>
+        <small class="hint">O QR só carimba nos dias de um evento (máximo 15 dias).</small>
+        <label for="eNome">Nome do evento</label><input id="eNome" maxlength="40">
+        <label for="eIni">Primeiro dia</label><input id="eIni" type="date">
+        <label for="eFim">Último dia</label><input id="eFim" type="date">
+        <label for="eLoc">Local (opcional): coordenadas do Google Maps</label><input id="eLoc" placeholder="39.2500, -8.0100">
+        <label class="free"><input type="checkbox" id="eExig" style="width:auto"> Exigir presença no local (até 1 km)</label>
+        <div class="row"><button type="button" id="eBtn">Criar evento</button></div>
+        <small class="hint">Os eventos aparecem no separador «Eventos», onde os podes apagar.</small>
+      </div>
+    </div>
     <div class="msg" id="msg"></div>
   </div>
 </section>
@@ -128,6 +160,7 @@ button.link{background:transparent;color:var(--mute);padding:6px 0;text-decorati
 var SUPABASE_URL="https://vkrgsdzggposgyrokotq.supabase.co";
 var SUPABASE_ANON_KEY="sb_publishable_Nm2_mXpKYR9zASGtCCrvXQ_zY0oP9Pj";
 </script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script>
 (function(){
@@ -178,8 +211,8 @@ $('lf').onsubmit=function(ev){
 function setTab(t){
   tab=t;msg('');
   Array.prototype.forEach.call($('tabs').children,function(b){b.classList.toggle('on',b.dataset.t===t);});
-  $('q').classList.toggle('hide',t==='res');$('q').value='';$('chips').classList.toggle('hide',t!=='uso');fu='todos';
-  load();
+  $('q').classList.toggle('hide',t==='res'||t==='qr');$('qrTab').classList.toggle('hide',t!=='qr');$('box').classList.toggle('hide',t==='qr');$('q').value='';$('chips').classList.toggle('hide',t!=='uso');fu='todos';
+  if(t==='qr')loadQr();else load();
 }
 $('tabs').onclick=function(e){var b=e.target.closest('button');if(b)setTab(b.dataset.t);};
 $('q').oninput=draw;
@@ -287,12 +320,89 @@ function csvUso(){
   a.href=u;a.download='caderneta-utilizadores.csv';a.style.display='none';document.body.appendChild(a);a.click();
   setTimeout(function(){a.remove();URL.revokeObjectURL(u);},4000);
 }
+/* QR dos clubes */
+var qrList=[],areaOn=true,qrSel='';
+function loadQr(){
+  sb.rpc('area_clubes_ativa').then(function(r){
+    if(r.error){$('areaTxt').textContent='Falta correr o ficheiro supabase-qr-clubes.sql no Supabase.';return;}
+    areaOn=r.data!==false;
+    $('areaTxt').textContent=areaOn?'Ativa: os clubes podem criar conta e gerar QR.':'Desativada: só tu crias clubes, eventos e QR.';
+    $('areaBtn').textContent=areaOn?'Desativar página dos clubes':'Ativar página dos clubes';$('areaBtn').disabled=false;
+  });
+  sb.rpc('admin_qr_clubes').then(function(r){
+    if(r.error){msg('Erro: '+r.error.message);return;}
+    qrList=r.data||[];
+    $('sClube').innerHTML='<option value="">Escolhe um clube…</option>'+qrList.map(function(c){return '<option value="'+esc(c.user_id)+'">'+esc(c.nome)+' · '+esc(c.cidade)+'</option>';}).join('');
+    $('sClube').value=qrSel;showQr();
+  });
+}
+$('areaBtn').onclick=function(){
+  var v=!areaOn;
+  ask(v?'Ativar a página dos clubes?':'Desativar a página dos clubes? Deixam de poder criar contas, eventos e QR.').then(function(y){if(y)act('admin_area_clubes',{v:v},v?'Página ativada.':'Página desativada.');});
+};
+$('nBtn').onclick=function(){
+  var n=$('nNome').value.trim(),c=$('nCid').value.trim();
+  act('admin_criar_clube',{n:n,c:c,d:$('nDist').value.trim()},'Clube criado. Escolhe-o em baixo.').then(function(ok){if(ok){$('nNome').value=$('nCid').value=$('nDist').value='';}});
+};
+$('sClube').onchange=function(){qrSel=this.value;msg('');showQr();};
+function clubeSel(){return qrList.filter(function(c){return c.user_id===qrSel;})[0];}
+function qrLink(c){return location.href.split(/[?#]/)[0].replace(/[^\/]*$/,'')+'?c='+c.user_id;}
+function makeQr(c){
+  var q=qrcode(0,'H');q.addData(qrLink(c),'Byte');q.make();return q;
+}
+function loadImg(src){return new Promise(function(res){if(!src)return res(null);var i=new Image();i.onload=function(){res(i);};i.onerror=function(){res(null);};i.src=src;});}
+function showQr(){
+  var c=clubeSel();$('qrClube').classList.toggle('hide',!c);if(!c)return;
+  if(typeof qrcode==='undefined'){msg('O gerador de QR não carregou. Recarrega a página.');return;}
+  loadImg(c.logo).then(function(im){
+    if(clubeSel()!==c)return;
+    var g=$('qrCv').getContext('2d'),q=makeQr(c),n=q.getModuleCount(),m=Math.floor(1440/n),s=m*n,x=(1800-s)/2,y=300;
+    g.fillStyle='#fff';g.fillRect(0,0,1800,2160);g.fillStyle='#000';g.textAlign='center';g.textBaseline='middle';
+    function txt(t,ty,size,w){g.font=w+' '+size+'px system-ui,sans-serif';g.fillText(t,900,ty,1600);}
+    txt(c.nome,150,110,'700');
+    for(var r=0;r<n;r++)for(var k=0;k<n;k++)if(q.isDark(r,k))g.fillRect(x+k*m,y+r*m,m,m);
+    if(im){var b=s*0.22;g.fillStyle='#fff';g.fillRect(900-b/2-30,y+s/2-b/2-30,b+60,b+60);g.drawImage(im,900-b/2,y+s/2-b/2,b,b);g.fillStyle='#000';}
+    txt(c.cidade,1900,90,'600');txt('Lê e carimba a tua Caderneta Motard',2040,70,'400');
+  });
+}
+function baixar(blob,nome){var u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=nome;document.body.appendChild(a);a.click();setTimeout(function(){a.remove();URL.revokeObjectURL(u);},4000);}
+function nomeFich(c){return 'qr-'+nz(c.nome).replace(/[^a-z0-9]+/g,'-');}
+$('pngBtn').onclick=function(){var c=clubeSel();if(c)$('qrCv').toBlob(function(b){baixar(b,nomeFich(c)+'.png');},'image/png');};
+$('svgBtn').onclick=function(){
+  var c=clubeSel();if(!c)return;
+  var q=makeQr(c),n=q.getModuleCount(),m=1440/n,d='';
+  for(var r=0;r<n;r++)for(var k=0;k<n;k++)if(q.isDark(r,k))d+='M'+(180+k*m)+' '+(300+r*m)+'h'+m+'v'+m+'h-'+m+'z';
+  var b=1440*0.22,logo=c.logo&&/^data:image\/[a-z+]+;base64,[A-Za-z0-9+\/=]+$/.test(c.logo)?'<rect x="'+(900-b/2-30)+'" y="'+(1020-b/2-30)+'" width="'+(b+60)+'" height="'+(b+60)+'" fill="#fff"/><image x="'+(900-b/2)+'" y="'+(1020-b/2)+'" width="'+b+'" height="'+b+'" href="'+c.logo+'"/>':'';
+  function t(v,y,s,w){return '<text x="900" y="'+y+'" font-family="Arial,sans-serif" font-size="'+s+'" font-weight="'+w+'" text-anchor="middle" dominant-baseline="middle">'+esc(v)+'</text>';}
+  var svg='<svg xmlns="http://www.w3.org/2000/svg" width="150mm" height="180mm" viewBox="0 0 1800 2160"><rect width="1800" height="2160" fill="#fff"/>'+t(c.nome,150,100,700)+'<path d="'+d+'"/>'+logo+t(c.cidade,1900,90,600)+t('Lê e carimba a tua Caderneta Motard',2040,70,400)+'</svg>';
+  baixar(new Blob([svg],{type:'image/svg+xml'}),nomeFich(c)+'.svg');
+};
+$('fLogo').onchange=function(){
+  var f=this.files&&this.files[0],c=clubeSel();this.value='';if(!f||!c)return;
+  var u=URL.createObjectURL(f);
+  loadImg(u).then(function(im){
+    URL.revokeObjectURL(u);if(!im)return msg('Não consegui abrir essa imagem.');
+    var k=document.createElement('canvas');k.width=k.height=256;var g=k.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,256,256);
+    var s=Math.min(256/im.width,256/im.height),w=im.width*s,h=im.height*s;g.drawImage(im,(256-w)/2,(256-h)/2,w,h);
+    act('admin_logo_clube',{u:c.user_id,img:k.toDataURL('image/jpeg',0.88)},'Logótipo guardado.');
+  });
+};
+$('eBtn').onclick=function(){
+  var c=clubeSel();if(!c)return;
+  var n=$('eNome').value.trim(),a=$('eIni').value,b=$('eFim').value,l=$('eLoc').value.trim(),ex=$('eExig').checked,p=null;
+  if(n.length<2||!a||!b)return msg('Preenche o nome e as datas.');
+  if(b<a||(new Date(b)-new Date(a))/864e5>14)return msg('O evento tem de durar entre 1 e 15 dias.');
+  if(l){p=/^(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)$/.exec(l);if(!p||Math.abs(+p[1])>90||Math.abs(+p[2])>180)return msg('Coordenadas inválidas. Usa o formato 39.2500, -8.0100.');}
+  if(ex&&!p)return msg('Para exigir presença, indica as coordenadas.');
+  $('eBtn').disabled=true;
+  act('admin_criar_evento',{u:c.user_id,n:n,ini:a,fim:b,la:p?+p[1]:null,lo:p?+p[2]:null,exigir:ex,raio:1000},'Evento criado.').then(function(ok){$('eBtn').disabled=false;if(ok)$('eNome').value='';});
+};
 /* ações */
 var ERR={nao:'Sem permissão.',existe:'Já existe um clube com esse nome.',invalido:'Nome ou cidade inválidos (2 a 40 e 2 a 30 caracteres).'};
 function act(fn,args,okTxt){
   return sb.rpc(fn,args).then(function(r){
     if(r.error){msg('Erro: '+r.error.message);return;}
-    if(r.data==='ok'){msg(okTxt,true);load();}else msg(ERR[r.data]||'Não foi possível concluir.');
+    if(r.data==='ok'){msg(okTxt,true);if(tab==='qr')loadQr();else load();return true;}msg(ERR[r.data]||'Não foi possível concluir.');
   },function(){msg('Sem ligação. Tenta de novo.');});
 }
 $('box').onclick=function(e){

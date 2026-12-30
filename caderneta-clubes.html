@@ -210,9 +210,14 @@ function run(session){
   });
 }
 function enter(session){if(busy)return;busy=true;run(session).then(function(){busy=false;},function(){busy=false;});}
+function desativada(){
+  document.querySelector('main').innerHTML='<div class="card"><b>A área dos clubes está desativada</b><p class="sub">Para marcar um evento ou pedir o QR do teu clube, escreve para <a href="mailto:cadernetamotardaap@gmail.com">cadernetamotardaap@gmail.com</a>.</p></div>';
+  $('acct').innerHTML='';
+}
 if(!ok()){view('login');$('lSetup').style.display='block';}
 else{
   sb=supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY,{auth:{persistSession:true,autoRefreshToken:true}});
+  sb.rpc('area_clubes_ativa').then(function(r){if(!r.error&&r.data===false)desativada();},function(){});
   sb.auth.onAuthStateChange(function(ev,session){setTimeout(function(){
     if(ev==='PASSWORD_RECOVERY'||recovering){recovering=true;view('login');setMode('recover');return;}
     if(ev==='TOKEN_REFRESHED'&&club)return;

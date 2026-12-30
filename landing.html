@@ -220,6 +220,15 @@ var CONFIG={email:'cadernetamotardaap@gmail.com',premiumPreco:'',premiumPeriodo:
   document.getElementById('ano').textContent=new Date().getFullYear();
   document.getElementById('contacto').href=mail;
   document.getElementById('premiumBtn').href=mail+'?subject='+encodeURIComponent('Plano Premium para clubes');
+  /* área dos clubes desativada na administração: esconde planos e ligações */
+  fetch('https://vkrgsdzggposgyrokotq.supabase.co/rest/v1/rpc/area_clubes_ativa',{method:'POST',headers:{apikey:'sb_publishable_Nm2_mXpKYR9zASGtCCrvXQ_zY0oP9Pj','Content-Type':'application/json'},body:'{}'})
+  .then(function(r){return r.ok?r.json():true;}).then(function(v){
+    if(v!==false)return;
+    var s=document.getElementById('clubes');
+    s.innerHTML='<div class="w"><h2>QR do teu clube em acrílico</h2><p class="sub mute">Um QR permanente para a sede e para os eventos. Fala connosco.</p><a class="btn" href="'+mail+'?subject='+encodeURIComponent('QR para o meu clube')+'">Pedir o QR</a></div>';
+    document.querySelectorAll('a[href="caderneta-clubes.html"]').forEach(function(a){a.href='#clubes';});
+    document.querySelectorAll('details').forEach(function(d){if(/Quanto custa/.test(d.textContent))d.remove();});
+  }).catch(function(){});
   var p=document.getElementById('preco');
   if(CONFIG.premiumPreco){p.innerHTML=CONFIG.premiumPreco+' <small>'+CONFIG.premiumPeriodo+'</small>';}
   else{p.textContent='Brevemente';document.getElementById('precoNota').textContent='fala connosco para condições de lançamento';}

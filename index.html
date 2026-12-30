@@ -310,7 +310,7 @@ var SUPABASE_ANON_KEY="sb_publishable_Nm2_mXpKYR9zASGtCCrvXQ_zY0oP9Pj";
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script>
 (function(){
-var APP_VERSION='v44';
+var APP_VERSION='v45';
 /* Registo de erros (curtos, sem dados pessoais): no máximo 5 por sessão, sem repetir */
 var errQ=[],errSeen={},errN=0;
 function logErr(msg,where){
@@ -552,7 +552,19 @@ function pedirLocal(tok,logo){
     msg(e&&e.code===1?'Permissão de localização negada. Ativa-a nas definições do browser e lê o QR outra vez.':'Não consegui obter a localização. Tenta de novo, de preferência ao ar livre.',false);
   },{enableHighAccuracy:true,timeout:15000,maximumAge:60000});
 }
+/* QR permanente do clube (?c=): procura o evento que está a decorrer e segue o carimbo normal */
+function validarClube(c){
+  if(!sb||!navigator.onLine){msg('Este QR precisa de internet. Volta a lê-lo quando tiveres rede.',false);return false;}
+  sb.rpc('evento_do_clube',{c:c,d:today()}).then(function(r){
+    if(r.error)msg('Não foi possível verificar o clube. Tenta de novo.',false);
+    else if(!r.data)msg('Este clube não tem nenhum evento a decorrer hoje.',false);
+    else validar(r.data,null);
+  },function(){msg('Sem ligação. Tenta de novo.',false);});
+  return true;
+}
 function handle(text,logo){
+  var pc=/^https?:\/\/\S*[?&]c=([0-9a-fA-F-]{36})(&|$)/.exec(String(text||'').trim());
+  if(pc)return validarClube(pc[1]);
   var tx=String(text||'').trim(),lk=/^https?:\/\//i.test(tx)?/[?&]e=([A-Za-z0-9]{6,40})/.exec(tx):null;
   if(lk)return validar(lk[1],/[?&]l=1(&|$)/.test(tx)?logo:null);
   var p=tx.split('|');
@@ -1152,9 +1164,10 @@ function hasPend(){try{var p=JSON.parse(localStorage.getItem('caderneta-pend')||
 function clearPend(){try{localStorage.removeItem('caderneta-pend');}catch(e){}}
 (function(){
   try{
-    var u=new URL(location.href),e=u.searchParams.get('e');
-    if(e&&/^[A-Za-z0-9]{6,40}$/.test(e)){
-      localStorage.setItem('caderneta-pend',JSON.stringify({t:e,ts:Date.now()}));
+    var u=new URL(location.href),e=u.searchParams.get('e'),c=u.searchParams.get('c');
+    var okE=e&&/^[A-Za-z0-9]{6,40}$/.test(e),okC=c&&/^[0-9a-f-]{36}$/i.test(c);
+    if(okE||okC){
+      localStorage.setItem('caderneta-pend',JSON.stringify(okE?{t:e,ts:Date.now()}:{c:c,ts:Date.now()}));
       history.replaceState(null,'',u.pathname);
     }
   }catch(x){}
@@ -1163,8 +1176,8 @@ function procPend(){
   var p=null;
   try{p=JSON.parse(localStorage.getItem('caderneta-pend')||'null');}catch(e){}
   clearPend();
-  if(!p||!p.t||Date.now()-p.ts>216e5)return;
-  show('scan');handle('CMK2|'+p.t,null);
+  if(!p||!(p.t||p.c)||Date.now()-p.ts>216e5)return;
+  show('scan');if(p.c)validarClube(p.c);else handle('CMK2|'+p.t,null);
 }
 /* Logótipos dos clubes (guardados no perfil do clube): vai buscar os que faltam */
 var logoTry={};
