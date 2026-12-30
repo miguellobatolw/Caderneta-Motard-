@@ -123,6 +123,10 @@ hr{border:0;border-top:1px solid var(--line);margin:18px 0 14px}
     <div class="chips hide" id="chips"></div>
     <div id="box"></div>
     <div id="qrTab" class="hide">
+      <b>Pedidos de QR</b>
+      <div class="row"><button type="button" class="alt sm" id="avOn">Ativar avisos neste aparelho</button><button type="button" class="alt sm" id="avOff">Desativar</button></div>
+      <div id="pedidos"><small class="hint">A carregar…</small></div>
+      <hr>
       <b>Área dos clubes</b>
       <small class="hint" id="areaTxt">A verificar…</small>
       <div class="row"><button type="button" class="alt sm" id="areaBtn" disabled>…</button></div>
@@ -322,11 +326,58 @@ function csvUso(){
 }
 /* QR dos clubes */
 var qrList=[],areaOn=true,qrSel='';
+function loadPedidos(){
+  sb.rpc('admin_pedidos_qr').then(function(r){
+    if(r.error){$('pedidos').innerHTML='<small class="hint">Falta correr o supabase-pedidos-qr.sql no Supabase.</small>';return;}
+    $('pedidos').innerHTML=(r.data||[]).map(function(p){
+      return '<div style="padding:10px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere">'
+        +(p.logo?'<img alt="Logótipo" src="'+esc(p.logo)+'" style="float:right;max-width:64px;max-height:64px">':'')
+        +'<b>'+esc(p.clube)+' · '+esc(p.cidade)+'</b>'+(p.tratado?' (clube criado)':'')
+        +'<small class="hint">'+esc(new Date(p.criado).toLocaleDateString('pt-PT'))+' · '+p.quantidade+' un.<br>'+esc(p.contacto)+' · '+esc(p.telefone)+' · '+esc(p.email)+'<br>'+esc(p.morada)+(p.notas?'<br>'+esc(p.notas):'')+'</small>'
+        +'<div class="row">'+(p.tratado?'':'<button type="button" class="sm" data-p="'+p.id+'" data-f="admin_aceitar_pedido">Criar clube</button>')
+        +'<button type="button" class="alt sm" data-p="'+p.id+'" data-f="admin_apagar_pedido">Apagar</button></div></div>';
+    }).join('')||'<small class="hint">Sem pedidos.</small>';
+  });
+}
+$('pedidos').onclick=function(e){
+  var b=e.target.closest('button[data-p]');if(!b)return;msg('');
+  var f=b.dataset.f,del=f==='admin_apagar_pedido';
+  function go(){act(f,{i:+b.dataset.p},del?'Pedido apagado.':'Clube criado. Já podes gerar o QR.');}
+  if(del)ask('Apagar este pedido?').then(function(y){if(y)go();});else go();
+};
+var AVISO_KEY='BPinDq-yaBvwSCtulGE3mseG6BfrxcPfRIDFRwXmndjkY5Ry1Bgz6MwUXUGqZrCWPC42QTGknncI4qXFHvarHt0';
+function regAviso(){
+  return navigator.serviceWorker.register('sw-admin.js',{scope:'./aviso-admin/'}).then(function(r){
+    if(r.active)return r;
+    return new Promise(function(ok){var w=r.installing||r.waiting;w.addEventListener('statechange',function(){if(w.state==='activated')ok(r);});});
+  });
+}
+$('avOn').onclick=function(){
+  if(!('serviceWorker' in navigator)||!('PushManager' in window)){msg('Este browser não suporta avisos.');return;}
+  Notification.requestPermission().then(function(p){
+    if(p!=='granted')throw 0;
+    return regAviso();
+  }).then(function(r){
+    var b=atob(AVISO_KEY.replace(/-/g,'+').replace(/_/g,'/')),k=new Uint8Array(b.length);
+    for(var i=0;i<b.length;i++)k[i]=b.charCodeAt(i);
+    return r.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:k});
+  }).then(function(s){
+    var j=s.toJSON();
+    act('admin_guardar_aviso',{e:j.endpoint,p:j.keys.p256dh,a:j.keys.auth},'Avisos ativos neste aparelho.');
+  }).catch(function(){msg('Não foi possível ativar. Confirma que as notificações estão permitidas.');});
+};
+$('avOff').onclick=function(){
+  regAviso().then(function(r){return r.pushManager.getSubscription();}).then(function(s){
+    if(!s){msg('Os avisos já estavam desligados.',true);return;}
+    return sb.rpc('admin_apagar_aviso',{e:s.endpoint}).then(function(){return s.unsubscribe();}).then(function(){msg('Avisos desligados.',true);});
+  }).catch(function(){msg('Não foi possível desligar.');});
+};
 function loadQr(){
+  loadPedidos();
   sb.rpc('area_clubes_ativa').then(function(r){
     if(r.error){$('areaTxt').textContent='Falta correr o ficheiro supabase-qr-clubes.sql no Supabase.';return;}
     areaOn=r.data!==false;
-    $('areaTxt').textContent=areaOn?'Ativa: os clubes podem criar conta e gerar QR.':'Desativada: só tu crias clubes, eventos e QR.';
+    $('areaTxt').textContent=areaOn?'Ativa: a landing mostra os planos e os clubes podem criar conta.':'Desativada: a landing só mostra o QR em acrílico e só tu crias clubes, eventos e QR.';
     $('areaBtn').textContent=areaOn?'Desativar página dos clubes':'Ativar página dos clubes';$('areaBtn').disabled=false;
   });
   sb.rpc('admin_qr_clubes').then(function(r){
@@ -338,7 +389,7 @@ function loadQr(){
 }
 $('areaBtn').onclick=function(){
   var v=!areaOn;
-  ask(v?'Ativar a página dos clubes?':'Desativar a página dos clubes? Deixam de poder criar contas, eventos e QR.').then(function(y){if(y)act('admin_area_clubes',{v:v},v?'Página ativada.':'Página desativada.');});
+  ask(v?'Ativar a página dos clubes? Os planos voltam a aparecer na landing.':'Desativar a página dos clubes? Os planos saem da landing e os clubes deixam de poder criar contas, eventos e QR.').then(function(y){if(y)act('admin_area_clubes',{v:v},v?'Página ativada.':'Página desativada.');});
 };
 $('nBtn').onclick=function(){
   var n=$('nNome').value.trim(),c=$('nCid').value.trim();
