@@ -118,10 +118,11 @@ hr{border:0;border-top:1px solid var(--line);margin:18px 0 14px}
 </section>
 <section id="vApp" class="hide">
   <div class="card">
-    <div class="tabs" id="tabs"><button data-t="res" class="on">Resumo</button><button data-t="clu">Clubes</button><button data-t="qr">Criar QR</button><button data-t="eve">Eventos</button><button data-t="mot">Motards</button><button data-t="uso">Utilizadores</button><button data-t="err">Erros</button><button data-t="log">Registo</button></div>
+    <div class="tabs" id="tabs"><button data-t="res" class="on">Resumo</button><button data-t="clu">Clubes</button><button data-t="qr">Criar QR</button><button data-t="pdf">Folha QR</button><button data-t="eve">Eventos</button><button data-t="mot">Motards</button><button data-t="uso">Utilizadores</button><button data-t="err">Erros</button><button data-t="log">Registo</button></div>
     <input id="q" class="hide" placeholder="Pesquisar…" autocomplete="off">
     <div class="chips hide" id="chips"></div>
     <div id="box"></div>
+    <div id="pdfTab" class="hide"><form id="fForm"><label for="fTit">Título</label><input id="fTit" maxlength="50" value="O QR do teu clube em acrílico" required><label for="fClube">Para o clube (opcional)</label><input id="fClube" maxlength="40"><label for="fPreco">Preço</label><input id="fPreco" maxlength="40" placeholder="Ex.: 25 € + portes" required><label for="fTam">Tamanho do acrílico (opcional)</label><input id="fTam" maxlength="40" placeholder="Ex.: 15 × 20 cm"><label for="fPrazo">Prazo de entrega (opcional)</label><input id="fPrazo" maxlength="40"><label for="fCont">Nome para contacto (opcional)</label><input id="fCont" maxlength="50"><label for="fTel">Telemóvel (opcional)</label><input id="fTel" type="tel" maxlength="20"><label for="fMail">Email</label><input id="fMail" type="email" maxlength="80" value="cadernetamotardaap@gmail.com" required><label for="fNotas">Notas (opcional)</label><textarea id="fNotas" maxlength="250" rows="3"></textarea><label for="fFoto">Foto do acrílico (opcional)</label><input id="fFoto" type="file" accept="image/*"><div class="row"><button>Descarregar PDF</button></div></form></div>
     <div id="qrTab" class="hide">
       <b>Pedidos de QR</b>
       <div class="row"><button type="button" class="alt sm" id="avOn">Ativar avisos neste aparelho</button><button type="button" class="alt sm" id="avOff">Desativar</button></div>
@@ -212,12 +213,78 @@ $('lf').onsubmit=function(ev){
     if(r.error)lMsg(/invalid login/i.test(r.error.message||'')?'Email ou password incorretos.':'Não foi possível entrar.');
   },function(){$('lBtn').disabled=false;lMsg('Sem ligação à internet.');});
 };
+/* folha de apresentação do QR em acrílico (PDF A4) */
+var fFotoImg=null;
+$('fFoto').onchange=function(){
+  fFotoImg=null;var f=this.files[0];if(!f)return;
+  var u=URL.createObjectURL(f),i=new Image();
+  i.onload=function(){fFotoImg=i;URL.revokeObjectURL(u);};
+  i.onerror=function(){msg('Não foi possível abrir a foto. Usa JPG ou PNG.');};
+  i.src=u;
+};
+function fDesenha(){
+  var W=1240,H=1754,c=document.createElement('canvas');c.width=W;c.height=H;
+  var g=c.getContext('2d'),y=150;
+  function v(i){return $(i).value.trim();}
+  function txt(t,size,peso,cor,gap){
+    g.font=peso+' '+size+'px system-ui,sans-serif';g.fillStyle=cor;
+    var l='';
+    t.split(/\s+/).forEach(function(p){
+      if(l&&g.measureText(l+' '+p).width>W-200){g.fillText(l,W/2,y);y+=size*1.3;l=p;}else l=l?l+' '+p:p;
+    });
+    g.fillText(l,W/2,y);y+=size*1.3+(gap||0);
+  }
+  g.fillStyle='#fff';g.fillRect(0,0,W,H);g.fillStyle='#e8603c';g.fillRect(0,0,W,40);g.textAlign='center';
+  txt('CADERNETA MOTARD',34,'700','#e8603c',20);
+  txt(v('fTit'),68,'800','#1b1815',0);
+  if(v('fClube'))txt('Proposta para '+v('fClube'),36,'500','#6b645c');
+  var top=y,alt=580;
+  if(fFotoImg){
+    var k=Math.min(900/fFotoImg.width,alt/fFotoImg.height),w=fFotoImg.width*k,h=fFotoImg.height*k;
+    g.drawImage(fFotoImg,(W-w)/2,top+(alt-h)/2,w,h);
+  }else{
+    g.strokeStyle='#b9c4cc';g.lineWidth=8;g.strokeRect(420,top+20,400,520);
+    g.fillStyle='#1b1815';
+    [[490,90],[670,90],[490,270]].forEach(function(p){g.fillRect(p[0],top+p[1],80,80);g.clearRect(p[0]+16,top+p[1]+16,48,48);g.fillRect(p[0]+28,top+p[1]+28,24,24);});
+    g.font='700 44px system-ui,sans-serif';g.fillText('QR do clube',W/2,top+450);
+    g.font='400 24px system-ui,sans-serif';g.fillText('Imagem ilustrativa',W/2,top+575);
+  }
+  y=top+alt+70;
+  ['Um QR permanente, igual em todos os eventos','Para a sede, a banca ou a entrada do evento','Os motards leem o QR e ganham o carimbo do clube'].forEach(function(t){txt('• '+t,32,'500','#1b1815');});
+  y+=30;txt(v('fPreco'),62,'800','#e8603c');
+  var det=[v('fTam')&&'Tamanho: '+v('fTam'),v('fPrazo')&&'Entrega: '+v('fPrazo')].filter(Boolean).join(' · ');
+  if(det)txt(det,30,'500','#6b645c');
+  if(v('fNotas'))txt(v('fNotas'),28,'400','#6b645c');
+  y=Math.max(y+20,H-150);
+  txt([v('fCont'),v('fTel')].filter(Boolean).join(' · ')||'Contacto',32,'700','#1b1815');
+  txt(v('fMail'),30,'500','#1b1815');
+  return c;
+}
+function pdfDeJpeg(url){
+  var jpg=atob(url.split(',')[1]),out='%PDF-1.4\n',pos=[];
+  var des='q 595 0 0 842 0 0 cm /I Do Q';
+  ['<</Type/Catalog/Pages 2 0 R>>','<</Type/Pages/Kids[3 0 R]/Count 1>>',
+   '<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]/Resources<</XObject<</I 4 0 R>>>>/Contents 5 0 R>>',
+   '<</Type/XObject/Subtype/Image/Width 1240/Height 1754/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length '+jpg.length+'>>\nstream\n'+jpg+'\nendstream',
+   '<</Length '+des.length+'>>\nstream\n'+des+'\nendstream'
+  ].forEach(function(o,i){pos.push(out.length);out+=(i+1)+' 0 obj\n'+o+'\nendobj\n';});
+  var x=out.length;
+  out+='xref\n0 6\n0000000000 65535 f \n'+pos.map(function(p){return ('000000000'+p).slice(-10)+' 00000 n \n';}).join('')+'trailer\n<</Size 6/Root 1 0 R>>\nstartxref\n'+x+'\n%%EOF';
+  var b=new Uint8Array(out.length);for(var i=0;i<out.length;i++)b[i]=out.charCodeAt(i)&255;
+  return new Blob([b],{type:'application/pdf'});
+}
+$('fForm').onsubmit=function(e){
+  e.preventDefault();
+  var a=document.createElement('a'),u=URL.createObjectURL(pdfDeJpeg(fDesenha().toDataURL('image/jpeg',0.92)));
+  a.href=u;a.download='qr-acrilico.pdf';document.body.appendChild(a);a.click();a.remove();
+  setTimeout(function(){URL.revokeObjectURL(u);},60000);
+};
 /* separadores */
 function setTab(t){
   tab=t;msg('');
   Array.prototype.forEach.call($('tabs').children,function(b){b.classList.toggle('on',b.dataset.t===t);});
-  $('q').classList.toggle('hide',t==='res'||t==='qr');$('qrTab').classList.toggle('hide',t!=='qr');$('box').classList.toggle('hide',t==='qr');$('q').value='';$('chips').classList.toggle('hide',t!=='uso');fu='todos';
-  if(t==='qr')loadQr();else load();
+  $('q').classList.toggle('hide',t==='res'||t==='qr'||t==='pdf');$('pdfTab').classList.toggle('hide',t!=='pdf');$('qrTab').classList.toggle('hide',t!=='qr');$('box').classList.toggle('hide',t==='qr'||t==='pdf');$('q').value='';$('chips').classList.toggle('hide',t!=='uso');fu='todos';
+  if(t==='qr')loadQr();else if(t!=='pdf')load();
 }
 $('tabs').onclick=function(e){var b=e.target.closest('button');if(b)setTab(b.dataset.t);};
 $('q').oninput=draw;
@@ -267,7 +334,7 @@ function draw(){
     h=a.map(function(c){return '<div class="evi"><div class="rkn"><b>'+esc(c.nome)+' · '+esc(c.cidade)+'</b><small>'+(c.verificado?'<span class="ok-t">✓ Verificado</span>':'⚠ Por verificar')+(c.plano==='premium'?' · ★ Premium':'')+' · '+esc(c.email||'sem email')+' · '+c.eventos+' evento(s) · '+c.carimbos+' carimbo(s)</small></div><div class="acts"><button class="alt sm" data-a="vc" data-id="'+c.user_id+'">'+(c.verificado?'Retirar selo':'Verificar')+'</button><button class="alt sm" data-a="pl" data-id="'+c.user_id+'">'+(c.plano==='premium'?'Passar a Grátis':'Passar a Premium')+'</button><button class="alt sm" data-a="ec" data-id="'+c.user_id+'">Editar</button><button class="alt sm" data-a="dc" data-id="'+c.user_id+'">Apagar</button></div></div>';}).join('');
   }else if(tab==='eve'){
     var b=data.eve.filter(function(e){return !q||nz(e.nome+' '+e.clube+' '+e.cidade).indexOf(q)>=0;});
-    h=b.map(function(e){return '<div class="evi"><div class="rkn"><b>'+esc(e.nome)+'</b><small>'+esc(e.clube)+' · '+esc(e.cidade)+' · '+fd(e.inicio)+(e.fim!==e.inicio?' a '+fd(e.fim):'')+' · '+e.carimbos+' carimbo(s)</small></div><div class="acts"><button class="alt sm" data-a="ee" data-id="'+e.id+'">Editar</button><button class="alt sm" data-a="de" data-id="'+e.id+'">Apagar</button></div></div>';}).join('');
+    h=b.map(function(e){return '<div class="evi"><div class="rkn"><b>'+esc(e.nome)+'</b><small>'+esc(e.clube)+' · '+esc(e.cidade)+' · '+fd(e.inicio)+(e.fim!==e.inicio?' a '+fd(e.fim):'')+' · '+e.carimbos+' carimbo(s)</small></div><div class="acts"><button class="alt sm" data-a="rs" data-id="'+e.id+'">Resumo</button><button class="alt sm" data-a="ee" data-id="'+e.id+'">Editar</button><button class="alt sm" data-a="de" data-id="'+e.id+'">Apagar</button></div></div>';}).join('');
   }else if(tab==='err'){
     var er=data.err.filter(function(x){return !q||nz(x.msg+' '+(x.onde||'')).indexOf(q)>=0;});
     h=(er.length?'<div class="row" style="margin:0 0 4px"><button class="alt sm" data-a="le">Apagar todos</button></div>':'')+er.map(function(x){return '<div class="evi"><div class="rkn"><b style="white-space:normal;word-break:break-word">'+esc(x.msg)+'</b><small style="word-break:break-all">'+esc(x.onde||'')+'</small><small>'+esc(x.versoes||'')+' · '+x.contas+' conta(s) · '+ago(x.ultimo)+'</small></div><div class="evcd">'+x.vezes+'<small>vezes</small></div></div>';}).join('');
@@ -327,6 +394,28 @@ function csvUso(){
 }
 /* QR dos clubes */
 var qrList=[],areaOn=true,qrSel='';
+function resumoEvento(v){
+  if(!v)return;msg('');
+  sb.rpc('admin_vou_evento',{t:v.id}).then(function(r){
+    if(r.error){msg('Falta correr o supabase-resumo.sql no Supabase.');return;}
+    function dt(i){return i.split('-').reverse().join('/');}
+    var txt='Resumo do evento: '+v.nome+'\n'+v.clube+' · '+v.cidade+'\n'+dt(v.inicio)+(v.fim!==v.inicio?' a '+dt(v.fim):'')
+      +'\n\nMotards interessados («Vou»): '+(r.data||0)+'\nCarimbos registados: '+(v.carimbos||0)+'\n\nCaderneta Motard';
+    var d=document.createElement('dialog');
+    d.style.cssText='width:min(420px,calc(100% - 32px));border:1px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink)';
+    d.innerHTML='<div style="white-space:pre-wrap">'+esc(txt)+'</div><small class="hint"></small><div class="row"><button type="button">Copiar</button><button type="button">Partilhar</button><button type="button" class="alt">Fechar</button></div>';
+    document.body.appendChild(d);
+    var b=d.querySelectorAll('button'),h=d.querySelector('.hint');
+    d.onclose=function(){d.remove();};
+    b[0].onclick=function(){navigator.clipboard.writeText(txt).then(function(){h.textContent='Copiado.';},function(){h.textContent='Seleciona o texto e copia.';});};
+    b[1].onclick=function(){
+      if(navigator.share)navigator.share({text:txt}).catch(function(){});
+      else window.open('https://wa.me/?text='+encodeURIComponent(txt),'_blank');
+    };
+    b[2].onclick=function(){d.close();};
+    d.showModal();
+  });
+}
 function editarEvento(id){
   msg('');
   sb.rpc('admin_dados_evento',{t:id}).then(function(r){
@@ -517,6 +606,8 @@ $('box').onclick=function(e){
   }else if(a==='dc'){
     var k=data.clu.filter(function(x){return x.user_id===id;})[0];if(!k)return;
     ask('Apagar o clube "'+k.nome+'" com '+k.eventos+' evento(s) e '+k.carimbos+' carimbo(s) dos motards? Não se pode desfazer. A conta de login do clube não é apagada.').then(function(y){if(y)act('admin_apagar_clube',{u:id},'Clube apagado.');});
+  }else if(a==='rs'){
+    resumoEvento(data.eve.filter(function(x){return x.id===id;})[0]);
   }else if(a==='ee'){
     editarEvento(id);
   }else if(a==='de'){

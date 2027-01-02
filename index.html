@@ -1119,11 +1119,14 @@ $('privBtn').onclick=function(){
    +'<p class="sub" style="margin:8px 0"><b>Dados que guardamos:</b> o teu email (para entrares), o nome e o clube que escreves, os carimbos, as conquistas e as cores que escolhes, a versão da app e se está instalada, e erros técnicos curtos (sem dados pessoais).</p>'
    +'<p class="sub" style="margin:8px 0"><b>Para quê:</b> guardar a tua caderneta na nuvem, validar os carimbos e mostrar o ranking.</p>'
    +'<p class="sub" style="margin:8px 0"><b>Ranking:</b> o teu nome e clube só aparecem na lista se ativares «Aparecer no ranking». Podes desativar quando quiseres.</p>'
-   +'<p class="sub" style="margin:8px 0"><b>Localização:</b> só a pedimos em eventos que exigem presença, ou quando lês um QR sem rede. É enviada ao servidor para confirmar o local.</p>'
+   +'<p class="sub" style="margin:8px 0"><b>Localização:</b> só a pedimos em eventos que exigem presença, ou quando lês um QR sem rede. É enviada ao servidor para confirmar o local. Em «Perto de mim», é usada só no telemóvel para ordenar os eventos e não é enviada.</p>'
    +'<p class="sub" style="margin:8px 0"><b>Avisos:</b> se os ativares, guardamos o identificador de notificações deste telemóvel e o distrito escolhido, até os desativares.</p>'
    +'<p class="sub" style="margin:8px 0"><b>Mapa:</b> as imagens vêm do OpenStreetMap, que recebe o teu endereço IP quando abres o mapa.</p>'
    +'<p class="sub" style="margin:8px 0"><b>Sem conta</b>, os carimbos ficam só neste telemóvel. Não vendemos os teus dados.</p>'
    +'<p class="sub" style="margin:8px 0"><b>Os teus direitos:</b> podes guardar uma cópia dos teus dados («Guardar cópia»), corrigi-los a qualquer momento e apagar a conta e todos os dados em «Apagar a minha conta».</p>'
+   +'<p class="sub" style="margin:8px 0"><b>«Vou»:</b> guardamos um código aleatório deste telemóvel e o evento marcado, sem o teu nome, para contar os interessados.</p>'
+   +'<p class="sub" style="margin:8px 0"><b>Onde ficam:</b> os dados da conta são guardados no Supabase. Os botões «Como chegar» e «Partilhar» abrem serviços externos, como o Google Maps ou o WhatsApp.</p>'
+   +'<p class="sub" style="margin:8px 0"><b>Contacto:</b> cadernetamotardaap@gmail.com. Também podes reclamar junto da CNPD.</p>'
    +'<div class="row"><button id="privOk">Fechar</button></div>');
   el.querySelector('#privOk').onclick=function(){el.remove();};
 };
@@ -1369,9 +1372,28 @@ function kmAte(e){
   var r=Math.PI/180,a=Math.pow(Math.sin((la-pos.latitude)*r/2),2)+Math.cos(la*r)*Math.cos(pos.latitude*r)*Math.pow(Math.sin((lo-pos.longitude)*r/2),2);
   return 12742*Math.asin(Math.sqrt(a));
 }
+var VOUKEY='caderneta-vou';
+function vouDados(){
+  var d={};try{d=JSON.parse(localStorage.getItem(VOUKEY))||{};}catch(x){}
+  if(!d.ap){var a=new Uint8Array(16);crypto.getRandomValues(a);d.ap=Array.prototype.map.call(a,function(n){return ('0'+n.toString(16)).slice(-2);}).join('');}
+  d.ev=d.ev||{};return d;
+}
+function vouKey(e){return [e.clube,e.cidade,e.evento,e.inicio].join('|');}
+function vouTxt(e){return (vouDados().ev[vouKey(e)]?'✅ Vou':'✋ Vou')+(e.vouN?' ('+e.vouN+')':'');}
+function vouClick(b){
+  var e=evs[+b.getAttribute('data-vou')];if(!e||!sb)return;
+  var d=vouDados(),k=vouKey(e),sim=!d.ev[k];b.disabled=true;
+  sb.rpc('marcar_vou',{c:e.clube,ci:e.cidade,n:e.evento,ini:e.inicio,ap:d.ap,sim:sim}).then(function(r){
+    b.disabled=false;
+    if(r.error||r.data===null){b.textContent='Não foi possível';return;}
+    if(sim)d.ev[k]=1;else delete d.ev[k];
+    try{localStorage.setItem(VOUKEY,JSON.stringify(d));}catch(x){}
+    e.vouN=r.data;b.textContent=vouTxt(e);renderEv();
+  },function(){b.disabled=false;b.textContent='Sem ligação';});
+}
 function evBtns(e){
   var i=evs.indexOf(e);
-  return '<div class="row" style="margin-top:6px"><button class="alt sm" type="button" data-cal="'+i+'">📆 Calendário</button><button class="alt sm" type="button" data-sh="'+i+'">📤 Partilhar</button></div>';
+  return '<div class="row" style="margin-top:6px"><button class="alt sm" type="button" data-vou="'+i+'">'+vouTxt(e)+'</button><button class="alt sm" type="button" data-cal="'+i+'">📆 Calendário</button><button class="alt sm" type="button" data-sh="'+i+'">📤 Partilhar</button></div>';
 }
 function icsEv(e){
   function t(v){return String(v||'').replace(/\\/g,'\\\\').replace(/([,;])/g,'\\$1').replace(/\r?\n/g,'\\n');}
@@ -1390,6 +1412,7 @@ function shareEv(e){
   if(navigator.share)navigator.share({text:txt}).catch(function(x){if(x.name!=='AbortError')wa();});else wa();
 }
 document.addEventListener('click',function(x){
+  var v=x.target.closest('button[data-vou]');if(v){vouClick(v);return;}
   var b=x.target.closest('button[data-cal],button[data-sh]');if(!b)return;
   var cal=b.hasAttribute('data-cal'),e=evs[+b.getAttribute(cal?'data-cal':'data-sh')];
   if(e)(cal?icsEv:shareEv)(e);
@@ -1465,6 +1488,11 @@ function loadEv(force){
     if(r.error)throw r.error;
     evs=(r.data||[]).map(function(e){return {clube:e.clube,cidade:e.cidade,evento:e.evento,inicio:e.inicio,fim:e.fim,lat:numC(e.lat),lng:numC(e.lng),dest:!!e.destaque};});
     markNovos();
+    sb.rpc('contagem_vou').then(function(q){
+      if(q.error)return;
+      (q.data||[]).forEach(function(c){evs.forEach(function(e){if(e.clube===c.clube&&e.cidade===c.cidade&&e.evento===c.evento&&e.inicio===c.inicio)e.vouN=Number(c.n);});});
+      renderEv();
+    },function(){});
     sb.rpc('moradas_eventos').then(function(m){
       if(m.error)return;
       (m.data||[]).forEach(function(x){evs.forEach(function(e){if(e.clube===x.clube&&e.cidade===x.cidade&&e.evento===x.evento&&e.inicio===x.inicio)e.morada=x.morada;});});

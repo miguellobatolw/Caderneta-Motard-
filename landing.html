@@ -268,7 +268,15 @@ var CONFIG={email:'cadernetamotardaap@gmail.com',premiumPreco:'',premiumPeriodo:
     <label>Quantidade<input name="quantidade" type="number" min="1" max="20" value="1" required></label>
     <label>Logótipo do clube (opcional)<input type="file" id="pedLogo" accept="image/*"></label>
     <label>Notas (opcional)<textarea name="notas" maxlength="500" rows="2"></textarea></label>
-    <p class="mute">Usamos estes dados só para tratar do pedido.</p>
+    <details>
+      <summary>Como usamos estes dados</summary>
+      <p><b>Responsável:</b> Caderneta Motard, cadernetamotardaap@gmail.com.</p>
+      <p><b>Dados:</b> nome do clube, cidade, distrito, pessoa de contacto, email, telemóvel, morada de entrega, quantidade, logótipo e notas.</p>
+      <p><b>Para quê:</b> responder ao pedido, criar o clube na app, produzir o QR e entregá-lo. O nome, a cidade, o distrito e o logótipo do clube aparecem na app.</p>
+      <p><b>Quem trata:</b> os dados ficam guardados no Supabase e o email de confirmação é enviado através do Google (Gmail). Não os vendemos.</p>
+      <p><b>Prazo:</b> apagamos o pedido até 12 meses depois do último contacto, salvo o que a lei obrigue a guardar para faturação.</p>
+      <p><b>Direitos:</b> podes pedir para ver, corrigir ou apagar os teus dados pelo email acima, ou reclamar junto da CNPD.</p>
+    </details>
     <p id="pedMsg" role="status"></p>
     <button class="btn" id="pedOk">Enviar pedido</button>
     <button type="button" class="btn alt" id="pedX">Fechar</button>
