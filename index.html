@@ -310,7 +310,7 @@ var SUPABASE_ANON_KEY="sb_publishable_Nm2_mXpKYR9zASGtCCrvXQ_zY0oP9Pj";
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script>
 (function(){
-var APP_VERSION='v58';
+var APP_VERSION='v59';
 /* Registo de erros (curtos, sem dados pessoais): no máximo 5 por sessão, sem repetir */
 var errQ=[],errSeen={},errN=0;
 function logErr(msg,where){
@@ -1522,7 +1522,7 @@ function pushRender(){
     if(!s)return;
     return sb.rpc('estado_push',{e:s.endpoint}).then(function(r){
       if(r.error||typeof r.data!=='string')return;
-      $('pushDist').value=r.data;pushState(true);
+      $('pushDist').value=r.data;pushState(true);pushClubes();
     });
   }).catch(function(){});
 }
@@ -1548,12 +1548,19 @@ $('pushOn').onclick=function(){
     return sb.rpc('guardar_push',{e:j.endpoint,p:j.keys.p256dh,a:j.keys.auth,d:$('pushDist').value});
   }).then(function(r){
     if(r.error||r.data!=='ok')throw 'guardar';
+    pushClubes();
     pushState(true);pushMsg('Avisos ativos neste telemóvel.',true);
   }).catch(function(e){
     pushMsg(e==='perm'?'As notificações estão bloqueadas. Ativa-as nas definições do browser.':e==='chave'?'Os avisos ainda não estão disponíveis. Tenta mais tarde.':'Não foi possível ativar os avisos. Verifica a internet.');
   }).then(function(){btn.disabled=false;});
 };
 /* apaga a subscrição deste telemóvel (nunca bloqueia o resto) */
+function pushClubes(){
+  var c={};st.stamps.forEach(function(x){c[(x.nome+'|'+x.cid).toLowerCase()]=1;});
+  navigator.serviceWorker.ready.then(function(g){return g.pushManager.getSubscription();}).then(function(u){
+    if(u)return sb.rpc('push_meus_clubes',{e:u.endpoint,c:Object.keys(c)});
+  }).catch(function(){});
+}
 function pushDrop(){
   if(!pushOk())return Promise.resolve();
   var p=pushSub().then(function(s){
