@@ -1363,6 +1363,37 @@ function pickCard(all){
   var f=all.filter(function(e){return e.dest;}).slice(0,2),r=all.filter(function(e){return f.indexOf(e)<0;}).slice(0,4-f.length);
   return f.concat(r).sort(byIni);
 }
+var pos=null;
+function kmAte(e){
+  var la=numC(e.lat),lo=numC(e.lng);if(!pos||la===null||lo===null)return 1e9;
+  var r=Math.PI/180,a=Math.pow(Math.sin((la-pos.latitude)*r/2),2)+Math.cos(la*r)*Math.cos(pos.latitude*r)*Math.pow(Math.sin((lo-pos.longitude)*r/2),2);
+  return 12742*Math.asin(Math.sqrt(a));
+}
+function evBtns(e){
+  var i=evs.indexOf(e);
+  return '<div class="row" style="margin-top:6px"><button class="alt sm" type="button" data-cal="'+i+'">📆 Calendário</button><button class="alt sm" type="button" data-sh="'+i+'">📤 Partilhar</button></div>';
+}
+function icsEv(e){
+  function t(v){return String(v||'').replace(/\\/g,'\\\\').replace(/([,;])/g,'\\$1').replace(/\r?\n/g,'\\n');}
+  function dia(iso,mais){var d=new Date(iso+'T00:00:00Z');d.setUTCDate(d.getUTCDate()+mais);return d.toISOString().slice(0,10).replace(/-/g,'');}
+  var l=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Caderneta Motard//PT','BEGIN:VEVENT',
+    'UID:'+dia(e.inicio,0)+'-'+encodeURIComponent(e.clube+'-'+e.evento)+'@caderneta-motard',
+    'DTSTAMP:'+new Date().toISOString().replace(/[-:]|\.\d{3}/g,''),
+    'DTSTART;VALUE=DATE:'+dia(e.inicio,0),'DTEND;VALUE=DATE:'+dia(e.fim,1),
+    'SUMMARY:'+t(e.evento+' ('+e.clube+')'),'LOCATION:'+t(e.morada||e.cidade),'DESCRIPTION:'+t(mapUrl(e)),
+    'BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:'+t(e.evento),'TRIGGER:-PT15H','END:VALARM','END:VEVENT','END:VCALENDAR'];
+  dlBlob(new Blob([l.join('\r\n')],{type:'text/calendar'}),'evento-motard.ics');
+}
+function shareEv(e){
+  var txt=e.evento+' · '+e.clube+'\n'+fmt(e.inicio)+(e.fim!==e.inicio?' a '+fmt(e.fim):'')+'\n'+(e.morada||e.cidade)+'\n'+mapUrl(e)+'\n\nCaderneta Motard: '+location.origin+location.pathname;
+  function wa(){window.open('https://wa.me/?text='+encodeURIComponent(txt),'_blank');}
+  if(navigator.share)navigator.share({text:txt}).catch(function(x){if(x.name!=='AbortError')wa();});else wa();
+}
+document.addEventListener('click',function(x){
+  var b=x.target.closest('button[data-cal],button[data-sh]');if(!b)return;
+  var cal=b.hasAttribute('data-cal'),e=evs[+b.getAttribute(cal?'data-cal':'data-sh')];
+  if(e)(cal?icsEv:shareEv)(e);
+});
 function renderEv(){
   var h=today(),mine=normT(st.clube);
   var list=pickCard(evs.filter(function(e){return e.fim>=h;}).sort(byIni));
@@ -1373,7 +1404,7 @@ function renderEv(){
     var d=dayDiff(h,e.inicio),cd;
     if(d>1)cd='faltam '+d+' dias';else if(d===1)cd='amanhã';else if(d===0)cd='hoje';else cd=(e.fim===h)?'último dia':'a decorrer';
     var own=mine&&normT(e.clube)===mine;
-    return '<div class="evi"><div><b>'+esc(e.evento)+'</b><small>'+(e.novo?'<span class="evown">🆕 Novo</span> · ':'')+(e.dest?'<span class="evown">⭐ Em destaque</span> · ':'')+(own?'<span class="evown">★ O teu clube</span> · ':'')+clubBtn(e.clube,e.cidade)+' · '+esc(e.cidade)+' · '+fmt(e.inicio)+(e.fim!==e.inicio?' a '+fmt(e.fim):'')+'</small></div><div class="evcd">'+cd+'</div></div>';
+    return '<div class="evi"><div><b>'+esc(e.evento)+'</b><small>'+(e.novo?'<span class="evown">🆕 Novo</span> · ':'')+(e.dest?'<span class="evown">⭐ Em destaque</span> · ':'')+(own?'<span class="evown">★ O teu clube</span> · ':'')+clubBtn(e.clube,e.cidade)+' · '+esc(e.cidade)+' · '+fmt(e.inicio)+(e.fim!==e.inicio?' a '+fmt(e.fim):'')+'</small>'+evBtns(e)+'</div><div class="evcd">'+cd+'</div></div>';
   }).join('');
 }
 function numC(v){v=(v===null||v===undefined||v==='')?NaN:Number(v);return isFinite(v)?v:null;}
@@ -1385,16 +1416,21 @@ function mapUrl(e){
 }
 var MESES_C=['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
 function openAgenda(){
+  pos=null;
   var h=today(),all=evs.filter(function(e){return e.fim>=h;}).sort(function(a,b){return a.inicio<b.inicio?-1:a.inicio>b.inicio?1:0;});
   var nv={};evs.forEach(function(e){if(e.novo)nv[evKey(e)]=1;});
-  var el=mkDlg('<b>Agenda de eventos</b><input id="agQ" type="search" placeholder="Pesquisar clube, cidade ou evento" autocomplete="off" style="margin-top:8px"><div id="agL"></div><div class="row"><button id="agOk">Fechar</button></div>');
+  var el=mkDlg('<b>Agenda de eventos</b><input id="agQ" type="search" placeholder="Pesquisar clube, cidade ou evento" autocomplete="off" style="margin-top:8px"><div class="row"><button class="alt sm" id="agPerto" type="button">📍 Perto de mim</button></div><div id="agL"></div><div class="row"><button id="agOk">Fechar</button></div>');
   function draw(){
     var q=normT(el.querySelector('#agQ').value),last='',out='';
     var l=all.filter(function(e){return !q||normT(e.evento+' '+e.clube+' '+e.cidade).indexOf(q)>=0;});
     if(!l.length){el.querySelector('#agL').innerHTML='<small class="hint">'+(all.length?'Nada encontrado.':'Sem eventos marcados.')+'</small>';return;}
     function item(e,star){
       var exact=numC(e.lat)!==null&&numC(e.lng)!==null;
-      return '<div class="evi"><div><b>'+(nv[evKey(e)]?'🆕 ':'')+(star?'⭐ ':'')+esc(e.evento)+'</b><small>'+clubBtn(e.clube,e.cidade)+' · '+esc(e.cidade)+' · '+fmt(e.inicio)+(e.fim!==e.inicio?' a '+fmt(e.fim):'')+'</small>'+localTxt(e)+'</div><a href="'+esc(mapUrl(e))+'" target="_blank" rel="noopener" class="evcd" style="text-decoration:none">'+(exact?'📍 Como chegar':'🗺 Ver cidade')+'</a></div>';
+      return '<div class="evi"><div><b>'+(nv[evKey(e)]?'🆕 ':'')+(star?'⭐ ':'')+esc(e.evento)+'</b><small>'+clubBtn(e.clube,e.cidade)+' · '+esc(e.cidade)+' · '+fmt(e.inicio)+(e.fim!==e.inicio?' a '+fmt(e.fim):'')+'</small>'+(pos&&kmAte(e)<1e9?'<small>a '+Math.round(kmAte(e))+' km (linha reta)</small>':'')+localTxt(e)+evBtns(e)+'</div><a href="'+esc(mapUrl(e))+'" target="_blank" rel="noopener" class="evcd" style="text-decoration:none">'+(exact?'📍 Como chegar':'🗺 Ver cidade')+'</a></div>';
+    }
+    if(pos){
+      el.querySelector('#agL').innerHTML=l.slice().sort(function(a,b){return kmAte(a)-kmAte(b);}).map(function(e){return item(e,e.dest);}).join('');
+      return;
     }
     var fd2=l.filter(function(e){return e.dest;});
     if(fd2.length){out+='<div class="sub" style="margin:12px 0 2px;font-weight:700">⭐ Em destaque</div>'+fd2.map(function(e){return item(e,false);}).join('');}
@@ -1405,7 +1441,15 @@ function openAgenda(){
     });
     el.querySelector('#agL').innerHTML=out;
   }
-  el.querySelector('#agL').onclick=clubClick;el.querySelector('#agQ').oninput=draw;el.querySelector('#agOk').onclick=function(){el.remove();};draw();
+  el.querySelector('#agL').onclick=clubClick;
+  el.querySelector('#agPerto').onclick=function(){
+    var b=this;
+    if(pos){pos=null;b.textContent='📍 Perto de mim';draw();return;}
+    if(!navigator.geolocation){b.textContent='Localização indisponível';return;}
+    b.textContent='A localizar…';
+    navigator.geolocation.getCurrentPosition(function(p){pos=p.coords;b.textContent='📅 Ordenar por data';draw();},
+      function(){b.textContent='📍 Sem acesso à localização. Tentar de novo';},{timeout:10000,maximumAge:3e5});
+  };el.querySelector('#agQ').oninput=draw;el.querySelector('#agOk').onclick=function(){el.remove();};draw();
   evs.forEach(function(e){e.novo=false;});saveSeen();renderEv();
 }
 $('agBtn').onclick=openAgenda;
