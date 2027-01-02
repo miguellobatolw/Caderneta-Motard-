@@ -267,7 +267,7 @@ function draw(){
     h=a.map(function(c){return '<div class="evi"><div class="rkn"><b>'+esc(c.nome)+' · '+esc(c.cidade)+'</b><small>'+(c.verificado?'<span class="ok-t">✓ Verificado</span>':'⚠ Por verificar')+(c.plano==='premium'?' · ★ Premium':'')+' · '+esc(c.email||'sem email')+' · '+c.eventos+' evento(s) · '+c.carimbos+' carimbo(s)</small></div><div class="acts"><button class="alt sm" data-a="vc" data-id="'+c.user_id+'">'+(c.verificado?'Retirar selo':'Verificar')+'</button><button class="alt sm" data-a="pl" data-id="'+c.user_id+'">'+(c.plano==='premium'?'Passar a Grátis':'Passar a Premium')+'</button><button class="alt sm" data-a="ec" data-id="'+c.user_id+'">Editar</button><button class="alt sm" data-a="dc" data-id="'+c.user_id+'">Apagar</button></div></div>';}).join('');
   }else if(tab==='eve'){
     var b=data.eve.filter(function(e){return !q||nz(e.nome+' '+e.clube+' '+e.cidade).indexOf(q)>=0;});
-    h=b.map(function(e){return '<div class="evi"><div class="rkn"><b>'+esc(e.nome)+'</b><small>'+esc(e.clube)+' · '+esc(e.cidade)+' · '+fd(e.inicio)+(e.fim!==e.inicio?' a '+fd(e.fim):'')+' · '+e.carimbos+' carimbo(s)</small></div><div class="acts"><button class="alt sm" data-a="de" data-id="'+e.id+'">Apagar</button></div></div>';}).join('');
+    h=b.map(function(e){return '<div class="evi"><div class="rkn"><b>'+esc(e.nome)+'</b><small>'+esc(e.clube)+' · '+esc(e.cidade)+' · '+fd(e.inicio)+(e.fim!==e.inicio?' a '+fd(e.fim):'')+' · '+e.carimbos+' carimbo(s)</small></div><div class="acts"><button class="alt sm" data-a="ee" data-id="'+e.id+'">Editar</button><button class="alt sm" data-a="de" data-id="'+e.id+'">Apagar</button></div></div>';}).join('');
   }else if(tab==='err'){
     var er=data.err.filter(function(x){return !q||nz(x.msg+' '+(x.onde||'')).indexOf(q)>=0;});
     h=(er.length?'<div class="row" style="margin:0 0 4px"><button class="alt sm" data-a="le">Apagar todos</button></div>':'')+er.map(function(x){return '<div class="evi"><div class="rkn"><b style="white-space:normal;word-break:break-word">'+esc(x.msg)+'</b><small style="word-break:break-all">'+esc(x.onde||'')+'</small><small>'+esc(x.versoes||'')+' · '+x.contas+' conta(s) · '+ago(x.ultimo)+'</small></div><div class="evcd">'+x.vezes+'<small>vezes</small></div></div>';}).join('');
@@ -327,6 +327,37 @@ function csvUso(){
 }
 /* QR dos clubes */
 var qrList=[],areaOn=true,qrSel='';
+function editarEvento(id){
+  msg('');
+  sb.rpc('admin_dados_evento',{t:id}).then(function(r){
+    var v=r.data;
+    if(r.error||!v){msg('Não foi possível abrir o evento. Correste o supabase-editar-pedidos.sql?');return;}
+    var d=document.createElement('dialog');
+    d.style.cssText='width:min(420px,calc(100% - 32px));border:1px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink)';
+    d.innerHTML='<form><b>Editar evento</b>'
+      +'<label>Nome<input name="n" required minlength="2" maxlength="80"></label>'
+      +'<label>Início<input name="ini" type="date" required></label>'
+      +'<label>Fim<input name="fim" type="date" required></label>'
+      +'<label>Morada<input name="m" maxlength="200"></label>'
+      +'<label>Coordenadas (lat, lng)<input name="co" placeholder="39.2500, -8.0100"></label>'
+      +'<small class="hint"></small><div class="row"><button>Guardar</button><button type="button" class="alt">Cancelar</button></div></form>';
+    document.body.appendChild(d);
+    var f=d.querySelector('form'),x=f.elements;
+    x.n.value=v.nome;x.ini.value=v.ini;x.fim.value=v.fim;x.m.value=v.morada||'';
+    x.co.value=v.lat===null?'':v.lat+', '+v.lng;
+    d.onclose=function(){d.remove();};
+    f.querySelector('button.alt').onclick=function(){d.close();};
+    f.onsubmit=function(e){
+      e.preventDefault();
+      var c=x.co.value.trim(),p=c?c.split(',').map(Number):[null,null];
+      if(c&&(p.length!==2||!isFinite(p[0])||!isFinite(p[1]))){f.querySelector('.hint').textContent='Coordenadas inválidas.';return;}
+      act('admin_editar_evento',{t:id,n:x.n.value,ini:x.ini.value,fim:x.fim.value,la:p[0],lo:p[1],m:x.m.value},'Evento atualizado.').then(function(ok){
+        if(ok)d.close();else f.querySelector('.hint').textContent='Não foi possível guardar. Confirma as datas e os dados.';
+      });
+    };
+    d.showModal();
+  });
+}
 function loadPedidos(){
   sb.rpc('admin_pedidos_qr').then(function(r){
     if(r.error){$('pedidos').innerHTML='<small class="hint">Falta correr o supabase-pedidos-qr.sql no Supabase.</small>';return;}
@@ -335,11 +366,16 @@ function loadPedidos(){
         +(p.logo?'<img alt="Logótipo" src="'+esc(p.logo)+'" style="float:right;max-width:64px;max-height:64px">':'')
         +'<b>'+esc(p.clube)+' · '+esc(p.cidade)+'</b>'+(p.tratado?' (clube criado)':'')
         +'<small class="hint">'+esc(new Date(p.criado).toLocaleDateString('pt-PT'))+' · '+p.quantidade+' un.<br>'+esc(p.contacto)+' · '+esc(p.telefone)+' · '+esc(p.email)+'<br>'+esc(p.morada)+(p.notas?'<br>'+esc(p.notas):'')+'</small>'
+        +'<label>Estado <select data-e="'+p.id+'">'+['novo','pago','enviado'].map(function(o){return '<option'+(o===p.estado?' selected':'')+'>'+o+'</option>';}).join('')+'</select></label>'
         +'<div class="row">'+(p.tratado?'':'<button type="button" class="sm" data-p="'+p.id+'" data-f="admin_aceitar_pedido">Criar clube</button>')
         +'<button type="button" class="alt sm" data-p="'+p.id+'" data-f="admin_apagar_pedido">Apagar</button></div></div>';
     }).join('')||'<small class="hint">Sem pedidos.</small>';
   });
 }
+$('pedidos').onchange=function(e){
+  var el=e.target.closest('select[data-e]');
+  if(el)act('admin_estado_pedido',{i:+el.dataset.e,e:el.value},'Estado atualizado.');
+};
 $('pedidos').onclick=function(e){
   var b=e.target.closest('button[data-p]');if(!b)return;msg('');
   var f=b.dataset.f,del=f==='admin_apagar_pedido';
@@ -481,6 +517,8 @@ $('box').onclick=function(e){
   }else if(a==='dc'){
     var k=data.clu.filter(function(x){return x.user_id===id;})[0];if(!k)return;
     ask('Apagar o clube "'+k.nome+'" com '+k.eventos+' evento(s) e '+k.carimbos+' carimbo(s) dos motards? Não se pode desfazer. A conta de login do clube não é apagada.').then(function(y){if(y)act('admin_apagar_clube',{u:id},'Clube apagado.');});
+  }else if(a==='ee'){
+    editarEvento(id);
   }else if(a==='de'){
     var v=data.eve.filter(function(x){return x.id===id;})[0];if(!v)return;
     ask('Apagar o evento "'+v.nome+'" ('+v.clube+')? '+(v.carimbos?'Vai remover também '+v.carimbos+' carimbo(s) dos motards no ranking. ':'')+'O QR deixa de funcionar. Não se pode desfazer.').then(function(y){if(y)act('admin_apagar_evento',{t:id},'Evento apagado.');});
