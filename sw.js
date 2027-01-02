@@ -1,5 +1,5 @@
 /* Caderneta Motard: app instalável e a funcionar sem rede (a ver a caderneta). */
-var V='caderneta-v6';
+var V='caderneta-v7';
 var SHELL=['./','index.html','manifest.webmanifest','icon-192.png','icon-512.png'];
 /* bibliotecas externas guardadas logo na instalação, para a app abrir mesmo sem rede no primeiro arranque */
 var LIBS=[
